@@ -279,7 +279,7 @@
           <label for="sourceNote">英文課堂筆記、詞彙或模擬摘要（勿輸入真實個資）</label>
           <textarea id="sourceNote">Encounter note: The outpatient visit recorded a chief complaint of persistent dry cough and post-discharge follow-up medication reconciliation. Audit logs verify user access to electronic health records under role-based access control, while de-identified data exports map diagnoses to ICD-10-CM codes for administrative reporting.</textarea>
 
-          <label for="apiKey">Gemini API Key（選填；留空使用本機 OCR／內建範例與隨機題庫）</label>
+          <label for="apiKey">Gemini API Key（選填；留空使用本機 OCR／動態內建整理與隨機題庫）</label>
           <input id="apiKey" type="password" placeholder="貼上 AIza...；留空亦可測試完整介面" />
 
           <div class="btn-group">
@@ -323,6 +323,32 @@
       "英文授課詞彙拆解": "Lecture excerpt: Ambiguous terminology can compromise data integrity when teams interpret findings differently. Analysts must synthesize fragmented records, validate assumptions against primary sources, and articulate clear rationales before drawing conclusions.",
       "檢驗與研究指標複習": "Lab & study note: A diagnostic cohort evaluated fasting plasma glucose and HbA1c alongside positive predictive value (PPV) and negative predictive value (NPV) across varying disease prevalence. Missing baseline measurements were excluded from sensitivity analysis to prevent biased estimates."
     };
+
+    const KNOWN_GLOSSARY = [
+      { key: "bargain", term: "bargain", zh: "殺價／便宜貨／議價", note: "指透過協商或比價達成交易，也可指划算的商品；實際語意需依上下文判斷。" },
+      { key: "slippers", term: "slippers", zh: "拖鞋", note: "文中提及的鞋類詞彙（辨識時需留意拼字是否為 OCR 誤字，如 Moroccan slippers）。" },
+      { key: "dirham", term: "dirham", zh: "迪拉姆（貨幣單位）", note: "部分國家或地區使用的貨幣名稱，數值與幣別請依原文與背景資料核對。" },
+      { key: "blink", term: "blink", zh: "眨眼／猶豫退縮", note: "字面為眨眼，在情境對話中常帶「眼神不讓／迅速推進」的語感，需對照上下句。" },
+      { key: "chief complaint", term: "Chief Complaint", zh: "主訴", note: "就醫紀錄中病人前來求診的主要原因或症狀描述（依紀錄內容整理）。" },
+      { key: "medication reconciliation", term: "Medication Reconciliation", zh: "用藥整合／用藥核對", note: "在轉銜或出院等交接節點比對用藥清單，降低重複或遺漏風險的流程。" },
+      { key: "de-identif", term: "De-identification", zh: "去識別化", note: "移除或處理可識別個人身分的資訊，以利後續分析或教學使用。" },
+      { key: "ambiguous", term: "Ambiguous", zh: "模稜兩可的／多義的", note: "指詞彙或語句可能有多種解釋，在溝通與規格定義時最容易造成誤解。" },
+      { key: "synthesize", term: "Synthesize", zh: "統整／綜合歸納", note: "將分散的零碎資訊整合為有結構的重點，而非單純複製貼上。" },
+      { key: "rationale", term: "Rationale", zh: "基本原理／決策理由", note: "說明「為什麼這樣做」的依據，常出現在討論或說明中。" },
+      { key: "prevalence", term: "Prevalence", zh: "盛行率", note: "特定時間點或期間內，目標群體中具有該特徵或疾病的整體比例。" },
+      { key: "sensitivity", term: "Sensitivity", zh: "敏感度／敏感度分析", note: "依語境可指篩檢陽性率或分析穩健性檢驗，需對照課程與研究脈絡。" },
+      { key: "specificity", term: "Specificity", zh: "特異度", note: "依語境可指非患病者中陰性比例，需依課程或統計定義核對。" }
+    ];
+
+    const STOPWORDS = new Set([
+      "the", "and", "for", "with", "from", "that", "this", "what", "when", "where",
+      "which", "into", "onto", "over", "under", "then", "than", "they", "them",
+      "their", "there", "here", "have", "has", "had", "were", "was", "are", "is",
+      "be", "been", "being", "will", "would", "could", "should", "can", "may",
+      "might", "must", "not", "but", "all", "any", "some", "each", "more", "most",
+      "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+      "his", "her", "him", "she", "you", "your", "out", "off", "back", "just", "like"
+    ]);
 
     const el = {
       focusMode: document.getElementById("focusMode"),
@@ -379,7 +405,8 @@
           const recognized = await runLocalOcr(currentImageDataUrl);
           if (recognized) {
             el.sourceNote.value = recognized;
-            showStatus("已完成圖片文字辨識並填入筆記框，請核對後再生成卡片。");
+            renderAll(getFallbackData(recognized, el.focusMode.value));
+            showStatus("已完成圖片辨識並更新三欄卡片與測驗，請核對 OCR 文字。");
           } else {
             showStatus("未辨識出明顯文字，請確認字跡清晰或手動貼上筆記內容。");
           }
@@ -406,134 +433,131 @@
       return quizPool[idx];
     }
 
+    function extractDynamicVocab(noteText) {
+      const lower = (noteText || "").toLowerCase();
+      const matched = [];
+      for (const item of KNOWN_GLOSSARY) {
+        if (lower.includes(item.key)) {
+          matched.push({ term: item.term, zh: item.zh, note: item.note });
+        }
+        if (matched.length >= 3) break;
+      }
+
+      if (matched.length < 3) {
+        const words = (noteText || "").match(/[A-Za-z][A-Za-z-]{4,}/g) || [];
+        const seen = new Set(matched.map(m => m.term.toLowerCase()));
+        for (const w of words) {
+          const lw = w.toLowerCase();
+          if (STOPWORDS.has(lw) || seen.has(lw)) continue;
+          seen.add(lw);
+          matched.push({
+            term: w,
+            zh: "原文擷取詞彙",
+            note: `出現在目前輸入內容中的詞彙，請依前後文與講義／字典核對確切語意。`
+          });
+          if (matched.length >= 3) break;
+        }
+      }
+
+      return matched;
+    }
+
+    function extractDynamicAbbr(noteText, mode) {
+      const text = noteText || "";
+      const found = [];
+      const upperMatches = text.match(/\b[A-Z]{2,6}(?:-[A-Z0-9]{1,4})?\b/g) || [];
+      const seen = new Set();
+
+      const knownAbbrMap = {
+        "EHR": { full: "Electronic Health Record", check: "電子健康紀錄；跨院或跨系統範圍定義需對照課程說明。" },
+        "RBAC": { full: "Role-Based Access Control", check: "基於角色的存取控制；權限分級與稽核規範依機構政策與法規而定。" },
+        "ICD-10-CM": { full: "International Classification of Diseases, 10th Revision, Clinical Modification", check: "診斷分類編碼系統；實際編碼規則與版本以官方與課程規範為準。" },
+        "PPV": { full: "Positive Predictive Value", check: "陽性預測值；實際解讀時需留意群體盛行率與檢驗定義。" },
+        "NPV": { full: "Negative Predictive Value", check: "陰性預測值；需核對基準檢驗標準（reference standard）定義。" },
+        "HL7": { full: "Health Level Seven", check: "醫療資訊交換標準家族，版本差異需對照課程。" },
+        "FHIR": { full: "Fast Healthcare Interoperability Resources", check: "需核對講義指定版本與資源定義。" },
+        "LOINC": { full: "Logical Observation Identifiers Names and Codes", check: "主要用於檢驗與臨床觀察代碼，使用前請查官方編碼表。" }
+      };
+
+      for (const token of upperMatches) {
+        if (seen.has(token)) continue;
+        seen.add(token);
+        if (knownAbbrMap[token]) {
+          found.push({ abbr: token, ...knownAbbrMap[token] });
+        } else {
+          found.push({
+            abbr: token,
+            full: "原文出現的大寫縮寫或專有名詞",
+            check: "多義縮寫或專有名詞需依前後文與課程講義／權威詞庫核對全名。"
+          });
+        }
+        if (found.length >= 3) break;
+      }
+
+      if (!found.length) {
+        if (mode === "檢驗與研究指標複習") {
+          found.push({ abbr: "PPV / NPV", full: "Positive / Negative Predictive Value", check: "需留意盛行率與基準標準定義，依課程教材核對。" });
+        } else if (mode === "英文授課詞彙拆解") {
+          found.push({ abbr: "e.g. / i.e.", full: "exempli gratia / id est", check: "分別代表「舉例來說」與「也就是說」，請勿混用。" });
+        } else {
+          found.push({ abbr: "EHR", full: "Electronic Health Record", check: "電子健康紀錄；實際範圍與規範請對照課程說明。" });
+        }
+      }
+
+      return found;
+    }
+
     function getFallbackData(noteText, mode) {
-      if (mode === "英文授課詞彙拆解") {
-        const quizPool = [
-          [
-            {
-              question: "1. 在英文筆記或規格文件中看到「i.e.」時，最接近哪一種意思？",
-              answer: "接近「也就是說（that is）」，用來進一步解釋或限定前面的敘述；「舉例來說」則是「e.g.」。"
-            },
-            {
-              question: "2. 為什麼整理英文授課詞彙時不建議只背單字中文意思？",
-              answer: "因為許多詞彙在不同課程或句子脈絡下語意會有差異，結合上下文與核對講義才能避免套錯意思。"
-            }
-          ],
-          [
-            {
-              question: "1. 在討論設計或分析決策時，「Rationale」通常用來說明什麼？",
-              answer: "用來說明「為什麼這樣做」的依據或理由，幫助別人理解決策背後的脈絡，而非只有結論。"
-            },
-            {
-              question: "2. 遇到「TBD」這個縮寫時，在專案或筆記中通常代表什麼狀態？",
-              answer: "代表「To Be Determined（待確認／待定）」，通常需要進一步確認細節或負責人與時程。"
-            }
-          ]
-        ];
+      const cleaned = (noteText || "").trim();
+      const firstSentence = (cleaned.split(/[.!?。\n]/)[0] || "").trim();
+      const snippet = firstSentence.length > 75 ? `${firstSentence.slice(0, 75)}...` : (firstSentence || "目前輸入內容");
 
-        return {
-          vocab: [
-            { term: "Ambiguous", zh: "模稜兩可的／多義的", note: "指詞彙或語句可能有多種解釋，在跨團隊溝通與規格定義時最容易造成誤解。" },
-            { term: "Synthesize", zh: "統整／綜合歸納", note: "將分散的零碎資訊整合為有結構的重點，而不是單純複製貼上。" },
-            { term: "Rationale", zh: "基本原理／決策理由", note: "說明「為什麼這樣做」的依據，常出現在報告說明或設計討論中。" }
-          ],
-          abbr: [
-            { abbr: "N/A", full: "Not Applicable / Not Available", check: "視表格或欄位語境而定，分別代表「不適用」或「目前無資料」。" },
-            { abbr: "TBD", full: "To Be Determined", check: "常見於專案規格或待確認事項，需標註負責人與確認時程。" },
-            { abbr: "e.g. / i.e.", full: "exempli gratia / id est", check: "e.g. 是「舉例來說」，i.e. 是「也就是說／換句話說」，兩者不可混用。" }
-          ],
-          summary: [
-            { point: "精準區分易混詞彙", detail: "英文授課中常見抽象名詞與拉丁文縮寫，先釐清語境再翻譯能減少誤讀。" },
-            { point: "保留原文脈絡", detail: "同一詞彙在不同章節可能側重不同意義，建議對照前後句一起看。" },
-            { point: "查證提醒", detail: "若遇到專業領域特定用法，仍需以授課教師講義或字典例句為準。" }
-          ],
-          quiz: pickRandomQuiz(quizPool)
-        };
-      }
+      const vocab = extractDynamicVocab(cleaned);
+      const abbr = extractDynamicAbbr(cleaned, mode);
+      const leadTerm = (vocab[0] && vocab[0].term) || "核心詞彙";
 
-      if (mode === "檢驗與研究指標複習") {
-        const quizPool = [
-          [
-            {
-              question: "1. 在研究方法或資料清理中，「敏感度分析」主要在檢查什麼？",
-              answer: "檢查在不同假設或資料處理條件下，分析結果是否具有一致性與穩健性（實際細節依課程與研究設計而定）。"
-            },
-            {
-              question: "2. 為什麼在複習指標與縮寫時需要標示「需查證」？",
-              answer: "因為不同研究情境或課程教材對指標定義與前置假設可能有所差異，直接核對講義能避免記混。"
-            }
-          ],
-          [
-            {
-              question: "1. 在評估檢驗或篩檢表現時，談到 PPV 與 NPV 通常會連帶留意哪個背景條件？",
-              answer: "常會留意目標群體的盛行率（Prevalence）與檢驗定義，因為群體背景不同會影響解讀脈絡，需依課程或文獻說明核對。"
-            },
-            {
-              question: "2. 為什麼資料分析前要特別留意缺失值（Missing values）的處理方式？",
-              answer: "因為遺漏資料若直接忽略或填補方式不同，可能影響指標估計與結果穩定度，需依研究規範說明。"
-            }
-          ]
-        ];
-
-        return {
-          vocab: [
-            { term: "Prevalence", zh: "盛行率", note: "特定時間點或期間內，目標群體中具有該特徵或疾病的整體比例。" },
-            { term: "Predictive Value", zh: "預測值（PPV / NPV）", note: "檢驗結果為陽性或陰性時，實際符合狀態的比例，會受盛行率影響。" },
-            { term: "Sensitivity Analysis", zh: "敏感度分析", note: "調整假設條件或遺漏值處理方式，觀察研究結果是否維持穩定的檢驗方法。" }
-          ],
-          abbr: [
-            { abbr: "PPV", full: "Positive Predictive Value", check: "陽性預測值；實際解讀時需留意群體盛行率與檢驗定義。" },
-            { abbr: "NPV", full: "Negative Predictive Value", check: "陰性預測值；需核對基準檢驗標準（reference standard）定義。" },
-            { abbr: "HbA1c", full: "Glycated Hemoglobin / Hemoglobin A1c", check: "糖化血色素；實際數值判讀與單位規範請依課程與檢驗手冊為準。" }
-          ],
-          summary: [
-            { point: "指標定義各司其職", detail: "盛行率、預測值與敏感度分析各自回答不同問題，複習時應分開對照公式與語意。" },
-            { point: "注意缺失值影響", detail: "樣本遺漏或處理方式不同，可能影響指標估計與結果穩定度。" },
-            { point: "查證提醒", detail: "涉及統計公式推導或臨床檢驗參考值時，請務必對照課程教材與正式規範。" }
-          ],
-          quiz: pickRandomQuiz(quizPool)
-        };
-      }
+      const summary = [
+        {
+          point: `目前輸入摘要（${mode}）`,
+          detail: `依據輸入內容擷取起點：「${snippet}」，未額外補寫原文未提及的事實或數值。`
+        },
+        {
+          point: "詞彙與上下文對照",
+          detail: `本次先聚焦「${leadTerm}」等詞彙；OCR 辨識或長文節錄時，建議對照原句確認語境與拼字。`
+        },
+        {
+          point: "查證提醒",
+          detail: "涉及專有名詞定義、縮寫全名或數值指標時，請務必回頭核對課程講義或權威詞庫。"
+        }
+      ];
 
       const quizPool = [
         [
           {
-            question: "1. 為什麼在整理健康資訊或摘要時要特別注意「去識別化」與「存取稽核」？",
-            answer: "因為健康與病歷相關資料涉及隱私與權限控管，先建立清楚的資料邊界與稽核觀念能降低外洩或誤用風險。"
+            question: `1. 在目前這段輸入內容中，看到「${leadTerm}」時，最應該先做哪一步確認？`,
+            answer: "先對照前後句脈絡與 OCR／輸入文字是否拼字正確，再依課程講義或權威詞庫確認確切定義。"
           },
           {
-            question: "2. 遇到不確定或未在筆記中明確說明的項目時，正確的做法是什麼？",
-            answer: "不自行猜測或捏造，而是標示需查證並回頭對照課程講義、標準文件或權威詞庫。"
+            question: "2. 為什麼在整理輸入筆記或拍照辨識文字時，不能自行補寫未提及的細節？",
+            answer: "因為這屬於學習與資訊整理工具，自行猜測或補寫容易引入錯誤或混淆情境，保留原文邊界並標示查證才安全。"
           }
         ],
         [
           {
-            question: "1. 「用藥整合（Medication Reconciliation）」在交接或追蹤情境中主要做什麼？",
-            answer: "比對並核對用藥清單，協助降低重複或遺漏風險；實際作業流程與規範需依機構或課程說明為準。"
+            question: "1. 如果拍照辨識（OCR）後發現英文字母或數字有可疑處，正確的處理方式是什麼？",
+            answer: "先在輸入框中核對並修正辨識錯誤，再生成整理卡片與測驗，避免拿錯誤的字面去推論意思。"
           },
           {
-            question: "2. 在整理病歷或健康資訊筆記時，為什麼不能自行補寫未提及的診斷或數值？",
-            answer: "因為這屬於資訊整理工具，自行補寫容易造成誤解或錯誤推論，保留原始邊界並提示查證才安全。"
+            question: `2. 在「${mode}」焦點下，遇到不確定或有多種解釋的詞彙／縮寫時該怎麼辦？`,
+            answer: "標示需查證並回頭核對課程教材、標準文件或權威詞庫，不直接當作唯一標準。"
           }
         ]
       ];
 
       return {
-        vocab: [
-          { term: "Chief Complaint", zh: "主訴", note: "就醫紀錄中病人前來求診的主要原因或症狀描述（依紀錄內容整理）。" },
-          { term: "Medication Reconciliation", zh: "用藥整合／用藥核對", note: "在轉銜或出院等交接節點比對用藥清單，降低重複或遺漏風險的流程。" },
-          { term: "De-identification", zh: "去識別化", note: "移除或處理可識別個人身分的資訊，以利後續分析或教學使用。" }
-        ],
-        abbr: [
-          { abbr: "EHR", full: "Electronic Health Record", check: "電子健康紀錄；跨院或跨系統範圍定義需對照課程說明。" },
-          { abbr: "RBAC", full: "Role-Based Access Control", check: "基於角色的存取控制；權限分級與稽核規範依機構政策與法規而定。" },
-          { abbr: "ICD-10-CM", full: "International Classification of Diseases, 10th Revision, Clinical Modification", check: "診斷分類編碼系統；實際編碼規則與版本以官方與課程規範為準。" }
-        ],
-        summary: [
-          { point: "紀錄與權限並重", detail: "病歷與健康資訊整理不只看內容摘要，也涉及存取稽核與去識別化邊界。" },
-          { point: "僅整理既有輸入", detail: "本模式只依據貼上的內容與明確定義整理，不自行補充未提及的病況或數值。" },
-          { point: "查證提醒", detail: "涉及編碼規則或資安合規細節時，請回頭核對課程講義與權威文件。" }
-        ],
+        vocab,
+        abbr,
+        summary,
         quiz: pickRandomQuiz(quizPool)
       };
     }
@@ -686,8 +710,8 @@ ${noteText || "（請以圖片內容為主）"}`;
         renderAll(getFallbackData(noteText, mode));
         showStatus(
           currentImageFile
-            ? "未填寫 API Key，已依目前焦點載入整理卡片並隨機抽取測驗題組（圖片文字可先點「辨識圖片文字到下方筆記框」核對）。"
-            : "未填寫 API Key，已依焦點載入整理卡片並隨機抽取測驗題組。"
+            ? "未填寫 API Key，已依目前輸入內容與焦點更新卡片並隨機抽取測驗題組。"
+            : "未填寫 API Key，已依目前輸入內容與焦點更新卡片並隨機抽取測驗題組。"
         );
         return;
       }
@@ -699,7 +723,7 @@ ${noteText || "（請以圖片內容為主）"}`;
         showStatus("已完成 Gemini 結構化整理！");
       } catch (err) {
         renderAll(getFallbackData(noteText, mode));
-        showStatus(`API 呼叫失敗（${err.message}），已切換為內建整理與隨機題庫。`);
+        showStatus(`API 呼叫失敗（${err.message}），已依輸入內容切換為內建整理與隨機題庫。`);
       }
     }
 
@@ -719,7 +743,8 @@ ${noteText || "（請以圖片內容為主）"}`;
         const recognized = await runLocalOcr(currentImageDataUrl);
         if (recognized) {
           el.sourceNote.value = recognized;
-          showStatus("已將辨識出的文字填入筆記框，請核對後再生成卡片。");
+          renderAll(getFallbackData(recognized, el.focusMode.value));
+          showStatus("已將辨識文字填入並更新三欄卡片，請核對後再生成。");
         } else {
           showStatus("未能辨識出清楚文字，請改用手動輸入或更換較清晰的照片。");
         }
