@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>英文授課專業詞彙與病例摘要快查小幫手</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <title>MedAbbr & Lab Note Helper｜醫療縮寫與檢驗術語快查／自測工具</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -12,819 +11,875 @@
       --text: #1e293b;
       --muted: #64748b;
       --primary: #0f766e;
-      --primary-hover: #115e59;
-      --border: #e2e8f0;
-      --tag-bg: #f0fdfa;
+      --primary-light: #ccfbf1;
+      --accent: #1d4ed8;
       --warn-bg: #fffbeb;
-      --warn-text: #92400e;
-      --ok-bg: #ecfdf5;
-      --ok-text: #065f46;
-      --info-bg: #eff6ff;
-      --info-text: #1e40af;
+      --warn-border: #f59e0b;
+      --ref-bg: #eff6ff;
+      --ref-border: #3b82f6;
+      --border: #e2e8f0;
+      --ok: #15803d;
+      --err: #b91c1c;
     }
 
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.6;
     }
 
-    .container {
-      max-width: 1140px;
-      margin: 0 auto;
-      padding: 24px 16px 56px;
+    header {
+      background: linear-gradient(135deg, #0f766e, #1e3a8a);
+      color: #fff;
+      padding: 24px 16px;
     }
 
-    header {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px 24px;
-      margin-bottom: 18px;
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 16px;
     }
 
     header h1 {
       margin: 0 0 6px;
-      font-size: 1.45rem;
+      font-size: 1.6rem;
     }
 
     header p {
       margin: 0;
-      color: var(--muted);
-      font-size: 0.94rem;
+      opacity: 0.92;
+      font-size: 0.96rem;
     }
 
     .disclaimer {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: 10px;
+      margin-top: 16px;
       background: var(--warn-bg);
-      color: var(--warn-text);
-      font-size: 0.86rem;
+      border-left: 4px solid var(--warn-border);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #78350f;
     }
 
-    .mode-banner {
-      margin-top: 10px;
-      padding: 10px 14px;
-      border-radius: 10px;
-      background: var(--info-bg);
-      color: var(--info-text);
-      font-size: 0.86rem;
+    .ref-box {
+      margin-top: 12px;
+      background: var(--ref-bg);
+      border-left: 4px solid var(--ref-border);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: #1e3a8a;
     }
 
-    .layout {
-      display: grid;
-      grid-template-columns: 1fr 1.35fr;
-      gap: 20px;
+    .ref-box ul {
+      margin: 6px 0 0;
+      padding-left: 20px;
     }
 
-    @media (max-width: 880px) {
-      .layout {
-        grid-template-columns: 1fr;
-      }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 20px 0 14px;
     }
 
-    .card {
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .panel {
+      display: none;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 20px;
-      margin-bottom: 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      margin-bottom: 24px;
     }
 
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 1.12rem;
-    }
-
-    label {
+    .panel.active {
       display: block;
-      font-weight: 600;
-      font-size: 0.9rem;
-      margin: 12px 0 6px;
     }
 
-    input, select, textarea {
-      width: 100%;
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select,
+    textarea {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
       padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 0.94rem;
+      font-size: 0.95rem;
       font-family: inherit;
       background: #fff;
+      color: var(--text);
+    }
+
+    input[type="text"] {
+      flex: 1 1 240px;
     }
 
     textarea {
-      min-height: 145px;
+      width: 100%;
+      min-height: 92px;
       resize: vertical;
     }
 
-    .photo-preview-wrap {
-      margin-top: 10px;
-      display: none;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      background: #fafbfc;
-    }
-
-    .photo-preview-wrap img {
-      display: block;
-      max-width: 100%;
-      max-height: 220px;
-      border-radius: 8px;
-      object-fit: contain;
-      margin-bottom: 8px;
-    }
-
-    .btn-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    button {
+    button.primary-btn {
+      background: var(--primary);
+      color: #fff;
       border: none;
-      border-radius: 10px;
+      border-radius: 8px;
       padding: 10px 16px;
-      font-size: 0.92rem;
       font-weight: 600;
       cursor: pointer;
     }
 
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-hover);
-    }
-
-    .btn-secondary {
-      background: var(--tag-bg);
-      color: var(--primary);
-    }
-
-    .btn-ghost {
-      background: #f1f5f9;
+    button.secondary-btn {
+      background: #e2e8f0;
       color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
     }
 
-    .status {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--ok-bg);
-      color: var(--ok-text);
-      font-size: 0.88rem;
-      display: none;
-    }
-
-    .three-cols {
+    .grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
     }
 
-    @media (max-width: 960px) {
-      .three-cols {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .sub-card {
+    .abbr-card {
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
       padding: 14px;
-      background: #fafbfc;
+      background: #fafcff;
     }
 
-    .sub-card h3 {
-      margin: 0 0 10px;
-      font-size: 1rem;
+    .badge-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .abbr-code {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .cat-pill {
+      font-size: 0.78rem;
+      background: var(--primary-light);
       color: var(--primary);
-    }
-
-    .entry {
-      border-top: 1px dashed var(--border);
-      padding-top: 8px;
-      margin-top: 8px;
-      font-size: 0.9rem;
-    }
-
-    .entry:first-of-type {
-      border-top: none;
-      padding-top: 0;
-      margin-top: 0;
-    }
-
-    .badge {
-      display: inline-block;
-      font-size: 0.76rem;
       padding: 2px 8px;
       border-radius: 999px;
-      background: var(--tag-bg);
-      color: var(--primary);
-      margin-left: 4px;
+      font-weight: 600;
     }
 
-    .quiz-item {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      background: #fafafa;
-      margin-bottom: 10px;
+    .full-name {
+      font-weight: 600;
+      margin-bottom: 6px;
     }
 
-    .answer-box {
-      margin-top: 8px;
-      padding: 10px 12px;
-      border-radius: 8px;
+    .meta-note {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .check-note {
+      font-size: 0.84rem;
+      color: #0f766e;
       background: #f0fdfa;
+      padding: 6px 9px;
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+
+    .sample-note {
+      background: #f1f5f9;
+      padding: 8px 10px;
+      border-radius: 6px;
       font-size: 0.88rem;
-      display: none;
+      margin-top: 8px;
+    }
+
+    .result-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+
+    .hit-item {
+      padding: 10px;
+      border-bottom: 1px dashed #cbd5e1;
+    }
+
+    .hit-item:last-child {
+      border-bottom: none;
+    }
+
+    .quiz-option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      margin: 8px 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.94rem;
+    }
+
+    .quiz-option.correct {
+      background: #dcfce7;
+      border-color: var(--ok);
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .quiz-option.wrong {
+      background: #fee2e2;
+      border-color: var(--err);
+      color: var(--err);
+    }
+
+    .api-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .api-row input {
+      flex: 1 1 260px;
+    }
+
+    footer {
+      margin: 24px 0 40px;
+      font-size: 0.86rem;
+      color: var(--muted);
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>英文授課專業詞彙與病例摘要快查小幫手</h1>
-      <p>輸入或拍照上傳英文課堂筆記、關鍵字與去識別化摘要，產出三欄式整理卡片與自我測驗小題目</p>
-      <div class="mode-banner" id="modeBanner">
-        目前運作模式：<strong>免 Key 本機整理與隨機題庫模式</strong>（不需 API Key 也能直接使用；建議拍照時聚焦單一段落，辨識後可按「清理 OCR 雜訊」讓文字更乾淨）。
-      </div>
-      <div class="disclaimer">
-        查證提醒：本工具僅協助整理輸入的課堂筆記、英文詞彙與縮寫結構，不提供臨床診斷或醫療處置建議；拍照與貼文前請勿包含姓名、學號、病歷號等個資，涉及標準編碼、數值或縮寫多義時請核對課程講義或權威詞庫。
-      </div>
-    </header>
-
-    <div class="layout">
-      <div>
-        <div class="card">
-          <h2>1. 筆記與拍照輸入</h2>
-          <label for="focusMode">整理焦點</label>
-          <select id="focusMode">
-            <option value="健康資訊與病歷整理">健康資訊與病歷整理</option>
-            <option value="英文授課詞彙拆解">英文授課詞彙拆解</option>
-            <option value="檢驗與研究指標複習">檢驗與研究指標複習</option>
-          </select>
-
-          <label for="photoInput">拍照或上傳筆記／講義圖片（選填）</label>
-          <div class="btn-group" style="margin-top: 4px; margin-bottom: 6px;">
-            <button type="button" class="btn-secondary" id="pickPhotoBtn">選擇照片或檔案</button>
-          </div>
-          <input id="photoInput" type="file" accept="image/*" style="display: none;" />
-
-          <div class="photo-preview-wrap" id="photoPreviewWrap">
-            <img id="photoPreviewImg" alt="已上傳的筆記圖片預覽" />
-            <div class="btn-group" style="margin-top: 0;">
-              <button type="button" class="btn-secondary" id="ocrOnlyBtn">辨識圖片文字到下方筆記框</button>
-              <button type="button" class="btn-ghost" id="clearPhotoBtn">移除圖片</button>
-            </div>
-          </div>
-
-          <label for="sourceNote">英文課堂筆記、詞彙或模擬摘要（勿輸入真實個資）</label>
-          <textarea id="sourceNote">Encounter note: The outpatient visit recorded a chief complaint of persistent dry cough and post-discharge follow-up medication reconciliation. Audit logs verify user access to electronic health records under role-based access control, while de-identified data exports map diagnoses to ICD-10-CM codes for administrative reporting.</textarea>
-          <div class="btn-group" style="margin-top: 8px;">
-            <button type="button" class="btn-ghost" id="cleanOcrBtn">清理 OCR 雜訊</button>
-          </div>
-
-          <label for="apiKey">Gemini API Key（選填；留空即可完整使用免 Key 模式）</label>
-          <input id="apiKey" type="password" placeholder="可留空；若填寫 AIza... 可啟用 Gemini 雲端解析" />
-
-          <div class="btn-group">
-            <button type="button" class="btn-primary" id="generateBtn">生成三欄卡片與測驗</button>
-            <button type="button" class="btn-secondary" id="sampleBtn">載入目前焦點範例</button>
-          </div>
-          <div class="status" id="statusBox"></div>
-        </div>
-      </div>
-
-      <div>
-        <div class="card">
-          <h2>2. 三欄式整理卡片</h2>
-          <div class="three-cols">
-            <div class="sub-card">
-              <h3>核心詞彙解析</h3>
-              <div id="vocabCol"></div>
-            </div>
-            <div class="sub-card">
-              <h3>常見縮寫對照</h3>
-              <div id="abbrCol"></div>
-            </div>
-            <div class="sub-card">
-              <h3>重點整理</h3>
-              <div id="summaryCol"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>3. 自我測驗小題目</h2>
-          <div id="quizList"></div>
-        </div>
-      </div>
+  <header>
+    <div class="container">
+      <h1>MedAbbr & Lab Note Helper</h1>
+      <p>醫療縮寫與檢驗單術語快查／情境拆解／隨堂自測工具（醫資與病歷整理學習輔助）</p>
     </div>
-  </div>
+  </header>
+
+  <main class="container">
+    <div class="disclaimer" role="note">
+      <strong>學習與整理用途聲明：</strong>本工具僅供醫療資訊與病歷整理學習、縮寫對照及自我測驗練習使用，<strong>不提供臨床診斷、處方建議或檢驗數值判讀</strong>；實際病歷與檢驗判讀及用藥請依院內規範與醫師、醫事人員專業評估為準。
+    </div>
+
+    <div class="ref-box" role="region" aria-label="公開參考資料與學習依據">
+      <strong>公開資料參考與學習依據（供整理與對照參考）：</strong>
+      <ul>
+        <li><strong>衛生福利部公開病歷摘要與醫學名詞中譯資源：</strong>對照常見病摘欄位語境與中英譯法學習。</li>
+        <li><strong>臺灣醫療資訊標準大平台（LOINC 教育專區）：</strong>參考檢驗項目標準化命名概念，協助理解檢驗單項目與報告脈絡。</li>
+        <li><strong>各級醫療院所／衛生所公開檢驗與縮寫對照表：</strong>輔助彙整常見臨床縮寫、給藥頻率簡寫與檢驗項目分類。</li>
+        <li><strong>用藥與書寫安全提醒觀念：</strong>提醒易混淆縮寫與簡寫需審慎核對，不自行推論處方或檢驗結果。</li>
+      </ul>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="lookup" role="tab">1. 縮寫與檢驗快查</button>
+      <button class="tab-btn" data-tab="parser" role="tab">2. 病摘／檢驗句拆解</button>
+      <button class="tab-btn" data-tab="quiz" role="tab">3. 隨堂自我測驗</button>
+    </div>
+
+    <section id="lookup" class="panel active" role="tabpanel">
+      <div class="controls">
+        <input id="searchInput" type="text" placeholder="搜尋縮寫、英文全名、中文說明、核對提示或檢驗概念（例如：PTSD、SOB、DM、CBC、CRP）..." />
+        <select id="categorySelect">
+          <option value="ALL">全部分類</option>
+          <option value="臨床症狀與病史">臨床症狀與病史</option>
+          <option value="慢性病與診斷">慢性病與診斷</option>
+          <option value="身心與精神健康">身心與精神健康</option>
+          <option value="處置與給藥頻率">處置與給藥頻率</option>
+          <option value="血液與常規檢驗">血液與常規檢驗</option>
+          <option value="生化與腎功能">生化與腎功能</option>
+          <option value="肝膽與代謝檢驗">肝膽與代謝檢驗</option>
+          <option value="發炎與血氣檢驗">發炎與血氣檢驗</option>
+        </select>
+        <button id="resetFilterBtn" class="secondary-btn" type="button">重設</button>
+      </div>
+      <div id="cardGrid" class="grid"></div>
+    </section>
+
+    <section id="parser" class="panel" role="tabpanel">
+      <div class="api-row">
+        <input id="apiKeyInput" type="password" placeholder="（選填）輸入 Gemini API Key 啟用 AI 語境補充；留空則使用內建離線字典解析" />
+        <button id="loadSampleBtn" class="secondary-btn" type="button">填入範例病摘／檢驗句</button>
+      </div>
+      <textarea id="noteInput" placeholder="貼上一段含縮寫或檢驗項目的病摘或備註文字..."></textarea>
+      <div class="controls" style="margin-top: 10px;">
+        <button id="parseBtn" class="primary-btn" type="button">拆解詞彙與語境</button>
+        <button id="clearNoteBtn" class="secondary-btn" type="button">清空輸入</button>
+      </div>
+      <div id="parseResult" class="result-box">
+        <span class="meta-note">尚未拆解。點擊「填入範例病摘／檢驗句」或輸入文字後按「拆解詞彙與語境」。</span>
+      </div>
+    </section>
+
+    <section id="quiz" class="panel" role="tabpanel">
+      <div class="controls">
+        <button id="newQuizBtn" class="primary-btn" type="button">出新題目</button>
+        <span id="scoreText" class="meta-note" style="align-self: center;">目前得分：0 / 0</span>
+      </div>
+      <div id="quizBox" class="result-box"></div>
+    </section>
+
+    <footer>
+      MedAbbr & Lab Note Helper｜僅供醫療資訊與病歷整理學習輔助，參考公開醫療資訊與檢驗標準概念整理，不作醫療診斷或數值判讀。
+    </footer>
+  </main>
 
   <script>
-    const SAMPLE_NOTES = {
-      "健康資訊與病歷整理": "Encounter note: The outpatient visit recorded a chief complaint of persistent dry cough and post-discharge follow-up medication reconciliation. Audit logs verify user access to electronic health records under role-based access control, while de-identified data exports map diagnoses to ICD-10-CM codes for administrative reporting.",
-      "英文授課詞彙拆解": "Lecture excerpt: Ambiguous terminology can compromise data integrity when teams interpret findings differently. Analysts must synthesize fragmented records, validate assumptions against primary sources, and articulate clear rationales before drawing conclusions.",
-      "檢驗與研究指標複習": "Lab & study note: A diagnostic cohort evaluated fasting plasma glucose and HbA1c alongside positive predictive value (PPV) and negative predictive value (NPV) across varying disease prevalence. Missing baseline measurements were excluded from sensitivity analysis to prevent biased estimates."
-    };
-
-    const KNOWN_GLOSSARY = [
-      { key: "bargain", term: "bargain", zh: "殺價／議價／划算交易", note: "指透過協商或殺價達成買賣，也可指價格划算的物品；實際語意需依上下文判斷。" },
-      { key: "slippers", term: "slippers", zh: "拖鞋", note: "指室內或輕便拖鞋（如文中提到的 Moroccan slippers）；若 OCR 辨識有誤字請對照原圖。" },
-      { key: "dirham", term: "dirham", zh: "迪拉姆（貨幣單位）", note: "摩洛哥、阿拉伯聯合大公國等地的貨幣單位；金額與換算請依原文說明核對。" },
-      { key: "blink", term: "blink", zh: "眨眼／退縮猶豫", note: "字面為眨眼；在對話或談判語境中常表示是否退縮或迅速接話，需對照上下句。" },
-      { key: "shopkeeper", term: "shopkeeper", zh: "店主／老闆", note: "指商店或攤位的經營者，在交易情境中常與顧客進行報價與議價互動。" },
-      { key: "encounter", term: "encounter", zh: "就診紀錄／遭遇", note: "在健康與病歷情境中常指一次醫療接觸或就診紀錄；一般語境則為遇到、碰上。" },
-      { key: "chief complaint", term: "Chief Complaint", zh: "主訴", note: "就醫紀錄中病人前來求診的主要原因或症狀描述（依紀錄內容整理）。" },
-      { key: "medication reconciliation", term: "Medication Reconciliation", zh: "用藥整合／用藥核對", note: "在轉銜或出院等交接節點比對用藥清單，降低重複或遺漏風險的流程。" },
-      { key: "de-identif", term: "De-identification", zh: "去識別化", note: "移除或處理可識別個人身分的資訊，以利後續分析或教學使用。" },
-      { key: "ambiguous", term: "Ambiguous", zh: "模稜兩可的／多義的", note: "指詞彙或語句可能有多種解釋，在溝通與規格定義時最容易造成誤解。" },
-      { key: "synthesize", term: "Synthesize", zh: "統整／綜合歸納", note: "將分散的零碎資訊整合為有結構的重點，而非單純複製貼上。" },
-      { key: "rationale", term: "Rationale", zh: "基本原理／決策理由", note: "說明「為什麼這樣做」的依據，常出現在討論或說明中。" },
-      { key: "prevalence", term: "Prevalence", zh: "盛行率", note: "特定時間點或期間內，目標群體中具有該特徵或疾病的整體比例。" },
-      { key: "sensitivity", term: "Sensitivity", zh: "敏感度／敏感度分析", note: "依語境可指篩檢陽性率或分析穩健性檢驗，需對照課程與研究脈絡。" },
-      { key: "specificity", term: "Specificity", zh: "特異度", note: "依語境可指非患病者中陰性比例，需依課程或統計定義核對。" }
+    const TERM_DB = [
+      {
+        code: "SOB",
+        full: "Shortness of Breath",
+        zh: "呼吸急促／喘",
+        category: "臨床症狀與病史",
+        note: "常見於主訴或病歷摘要，需搭配發作時間、誘因與伴隨症狀一併記錄。",
+        checkTip: "整理時核對主訴區塊是否記載發作時間與休息／活動情境。",
+        sample: "Pt c/o SOB for 2 days, worse on exertion."
+      },
+      {
+        code: "N/V",
+        full: "Nausea and Vomiting",
+        zh: "噁心與嘔吐",
+        category: "臨床症狀與病史",
+        note: "常見於症狀與副作用紀錄，病歷整理時常留意持續時間與是否影響進食或補水。",
+        checkTip: "整理時留意前後文是否描述持續天數或伴隨症狀。",
+        sample: "Denied N/V or fever during recent OPD visit."
+      },
+      {
+        code: "CP",
+        full: "Chest Pain",
+        zh: "胸痛",
+        category: "臨床症狀與病史",
+        note: "病歷中重點症狀縮寫之一，整理時常需核對描述是否包含性質、部位與持續時間。",
+        checkTip: "比對句子時注意區分獨立縮寫 CP 與其他拼字組合。",
+        sample: "Evaluated for intermittent CP and DOE."
+      },
+      {
+        code: "DOE",
+        full: "Dyspnea on Exertion",
+        zh: "用力時呼吸困難",
+        category: "臨床症狀與病史",
+        note: "描述在活動或用力時出現的喘，有助於區分日常活動耐受度變化。",
+        checkTip: "整理時留意是否與一般休息時喘促分開記載。",
+        sample: "Reported DOE after walking one flight of stairs."
+      },
+      {
+        code: "c/o",
+        full: "Complains of",
+        zh: "主訴／抱怨……症狀",
+        category: "臨床症狀與病史",
+        note: "門診與病歷紀錄常見簡寫，後方通常接主要不適或症狀描述。",
+        checkTip: "觀察 c/o 後方接續的症狀詞彙，協助辨識主訴段落。",
+        sample: "Pt c/o mild fatigue and N/V."
+      },
+      {
+        code: "ROM",
+        full: "Range of Motion",
+        zh: "關節活動度",
+        category: "臨床症狀與病史",
+        note: "常見於骨科、復健或身體評估紀錄，用於說明關節可活動範圍或受限情形。",
+        checkTip: "整理時核對記載的關節部位或左右側別是否清楚。",
+        sample: "Right knee ROM limited due to stiffness."
+      },
+      {
+        code: "PMH",
+        full: "Past Medical History",
+        zh: "過去病史",
+        category: "臨床症狀與病史",
+        note: "病歷結構中記錄病人既有疾病、手術史或重要慢性病史的區塊。",
+        checkTip: "整理病歷結構時可對照 PMH 區塊與慢性病清單是否一致。",
+        sample: "PMH significant for HTN, HLD, and CAD."
+      },
+      {
+        code: "OPD",
+        full: "Outpatient Department",
+        zh: "門診",
+        category: "臨床症狀與病史",
+        note: "常見於就醫途徑或追蹤安排紀錄，對應住院（IPD）與急診（ED）。",
+        checkTip: "整理就醫紀錄時核對門診科別與回診追蹤時間描述。",
+        sample: "Follow up at cardiology OPD in 2 weeks."
+      },
+      {
+        code: "DM",
+        full: "Diabetes Mellitus",
+        zh: "糖尿病",
+        category: "慢性病與診斷",
+        note: "病歷常見慢性病史縮寫，有時會延伸標記 Type 2 DM（T2DM）或血糖控制情形。",
+        checkTip: "整理摘要時留意是否註明型別或與其他慢性病並列。",
+        sample: "PMH: HTN, Type 2 DM under regular oral meds."
+      },
+      {
+        code: "HTN",
+        full: "Hypertension",
+        zh: "高血壓",
+        category: "慢性病與診斷",
+        note: "常見於過去病史（PMH）與慢性病摘要，整理病歷時注意與低血壓區分。",
+        checkTip: "核對病史欄位時留意拼寫與大小寫標示。",
+        sample: "Known HTN for 5 years; BP monitored at OPD."
+      },
+      {
+        code: "HLD",
+        full: "Hyperlipidemia",
+        zh: "高血脂症",
+        category: "慢性病與診斷",
+        note: "常見於慢性病與心血管風險評估摘要，常與 HTN、DM 並列。",
+        checkTip: "整理慢性病史時可對照血脂相關追蹤紀錄。",
+        sample: "Chronic conditions include HTN and HLD."
+      },
+      {
+        code: "CAD",
+        full: "Coronary Artery Disease",
+        zh: "冠狀動脈疾病",
+        category: "慢性病與診斷",
+        note: "心血管病歷常見診斷縮寫，整理摘要時需留意與相關檢查或用藥紀錄一致。",
+        checkTip: "比對病歷摘要與門診追蹤科別是否互相呼應。",
+        sample: "History of CAD with regular OPD follow-up."
+      },
+      {
+        code: "CKD",
+        full: "Chronic Kidney Disease",
+        zh: "慢性腎臟病",
+        category: "慢性病與診斷",
+        note: "常見於慢性病與腎功能追蹤摘要，常搭配分期或腎功能檢驗指標檢視。",
+        checkTip: "整理時留意前後文是否有分期或腎功能指標（如 Cr、eGFR）。",
+        sample: "CKD stage 3 noted in outpatient summary."
+      },
+      {
+        code: "COPD",
+        full: "Chronic Obstructive Pulmonary Disease",
+        zh: "慢性阻塞性肺病",
+        category: "慢性病與診斷",
+        note: "呼吸道慢性疾病縮寫，病摘中常與呼吸喘促或吸菸史相關。",
+        checkTip: "整理病史摘要時留意與呼吸症狀或相關檢查描述的關聯。",
+        sample: "PMH includes COPD and HTN."
+      },
+      {
+        code: "PTSD",
+        full: "Post-Traumatic Stress Disorder",
+        zh: "創傷後壓力症候群",
+        category: "身心與精神健康",
+        note: "常見於身心科或病歷摘要的病史與診斷紀錄，整理時需留意與其他壓力相關紀錄區分。",
+        checkTip: "整理身心相關病史時依原文記載完整對照，不自行延伸推測。",
+        sample: "History of PTSD documented in psychiatric summary."
+      },
+      {
+        code: "MDD",
+        full: "Major Depressive Disorder",
+        zh: "重鬱症",
+        category: "身心與精神健康",
+        note: "病歷常見情緒與精神科診斷縮寫，整理時注意依病歷實際記載呈現。",
+        checkTip: "核對病史或診斷紀錄時以原文標註為準。",
+        sample: "Follow-up for MDD at outpatient clinic."
+      },
+      {
+        code: "GAD",
+        full: "Generalized Anxiety Disorder",
+        zh: "廣泛性焦慮症",
+        category: "身心與精神健康",
+        note: "常見於身心科或門診病史紀錄，整理摘要時需核對對應診斷與追蹤紀錄。",
+        checkTip: "整理時留意與其他身心科縮寫的字母差異。",
+        sample: "Noted GAD in past medical history."
+      },
+      {
+        code: "C/S",
+        full: "Cesarean Section",
+        zh: "剖腹生產",
+        category: "處置與給藥頻率",
+        note: "產科與手術病史常見縮寫，病歷整理時常出現在過去手術或分娩紀錄中。",
+        checkTip: "整理手術或分娩史時留意次數或年份標註。",
+        sample: "Surgical history: C/S x1."
+      },
+      {
+        code: "S/P",
+        full: "Status Post",
+        zh: "……術後／……狀態之後",
+        category: "處置與給藥頻率",
+        note: "病歷中常見的連接詞彙，後面接手術、疾病或處置狀態，供整理時間軸與病史對照。",
+        checkTip: "閱讀 S/P 時務必連同後面的處置或病況一起看才完整。",
+        sample: "S/P appendectomy several years ago."
+      },
+      {
+        code: "PRN",
+        full: "Pro Re Nata",
+        zh: "必要時使用／需要時",
+        category: "處置與給藥頻率",
+        note: "常見於醫囑或用藥紀錄，實際使用條件與劑量請依醫師醫囑與藥袋標示為準。",
+        checkTip: "屬給藥／醫囑頻率縮寫，實際用法依醫囑與藥師說明為準。",
+        sample: "Symptom relief ordered PRN per chart note."
+      },
+      {
+        code: "BID",
+        full: "Bis in Die",
+        zh: "每日兩次",
+        category: "處置與給藥頻率",
+        note: "常見給藥頻率縮寫，實際服藥時間與方式請依醫囑及藥師說明為準。",
+        checkTip: "整理用藥紀錄時僅作頻率縮寫對照，不作服藥建議。",
+        sample: "Medications reviewed at OPD visit (BID schedule)."
+      },
+      {
+        code: "TID",
+        full: "Ter in Die",
+        zh: "每日三次",
+        category: "處置與給藥頻率",
+        note: "常見給藥頻率縮寫，實際服藥頻率與間隔請依醫囑為準。",
+        checkTip: "整理用藥紀錄時留意與 BID、QD 等頻率縮寫區分。",
+        sample: "Checked TID dosing notes during chart review."
+      },
+      {
+        code: "CBC",
+        full: "Complete Blood Count",
+        zh: "全血球計數",
+        category: "血液與常規檢驗",
+        note: "常涵蓋 WBC、RBC、Hb 與 PLT 等項目，需依檢驗單位與參考區間判讀。",
+        checkTip: "對照檢驗單時留意各院檢驗單位與參考區間，本工具不判讀數值。",
+        sample: "Order CBC and differential to evaluate infection or anemia."
+      },
+      {
+        code: "WBC",
+        full: "White Blood Cell Count",
+        zh: "白血球計數",
+        category: "血液與常規檢驗",
+        note: "血液常規檢驗項目之一，數值變化需結合臨床情境與檢驗單參考值判讀。",
+        checkTip: "核對檢驗單項目名稱與單位，數值高低依檢驗報告與醫師評估。",
+        sample: "Reviewed CBC: WBC, Hb, and PLT within lab report range."
+      },
+      {
+        code: "Hb / Hgb",
+        full: "Hemoglobin",
+        zh: "血紅素",
+        category: "血液與常規檢驗",
+        note: "常與貧血評估或血液常規相關，判讀須依檢驗單位與參考區間為準。",
+        checkTip: "病歷或檢驗單中可能以 Hb 或 Hgb 呈現，整理時可一併留意。",
+        sample: "Follow-up Hb and CBC ordered after treatment."
+      },
+      {
+        code: "PLT",
+        full: "Platelet Count",
+        zh: "血小板計數",
+        category: "血液與常規檢驗",
+        note: "血液常規項目之一，與凝血及止血功能相關，需依檢驗單參考值判讀。",
+        checkTip: "整理檢驗項目時注意與其他血液常規指標同列情形。",
+        sample: "CBC showed stable WBC and PLT."
+      },
+      {
+        code: "BUN/Cr",
+        full: "Blood Urea Nitrogen / Creatinine",
+        zh: "血中尿素氮／肌酸酐比值",
+        category: "生化與腎功能",
+        note: "常用於評估腎功能與水分狀態相關變化，實際判讀須結合臨床情境與檢驗單基準。",
+        checkTip: "檢驗單上可能分開列示 BUN 與 Creatinine，整理時核對實際項目。",
+        sample: "Check renal function: BUN, Cr, and eGFR."
+      },
+      {
+        code: "eGFR",
+        full: "Estimated Glomerular Filtration Rate",
+        zh: "估算腎絲球過濾率",
+        category: "生化與腎功能",
+        note: "常用於追蹤腎功能趨勢，需依檢驗單公式、單位與參考區間判讀。",
+        checkTip: "檢視檢驗報告時留意單位與參考區間，本工具不提供數值判讀。",
+        sample: "Monitor Cr and eGFR in CKD follow-up."
+      },
+      {
+        code: "HbA1c",
+        full: "Glycated Hemoglobin",
+        zh: "糖化血色素",
+        category: "肝膽與代謝檢驗",
+        note: "反映近 2～3 個月平均血糖控制趨勢的檢驗項目，常見於糖尿病追蹤紀錄。",
+        checkTip: "整理檢驗紀錄時核對採檢日期與檢驗單參考區間。",
+        sample: "Lab follow-up: fasting glucose and HbA1c."
+      },
+      {
+        code: "LFTs",
+        full: "Liver Function Tests",
+        zh: "肝功能檢查",
+        category: "肝膽與代謝檢驗",
+        note: "檢驗單常見集合詞，實際常包含 AST、ALT 等項目，須依各院檢驗單定義與參考區間判讀。",
+        checkTip: "不同院所對 LFTs 涵蓋的子項目可能略有不同，需以檢驗單為準。",
+        sample: "Ordered LFTs and CBC prior to medication adjustment."
+      },
+      {
+        code: "CRP",
+        full: "C-Reactive Protein",
+        zh: "C-反應蛋白",
+        category: "發炎與血氣檢驗",
+        note: "常見於發炎或感染評估相關檢驗單，需結合臨床情境與檢驗單參考區間判讀。",
+        checkTip: "檢驗單上可能有一般或高敏感度等不同檢驗項目，依報告為準。",
+        sample: "Checked CBC and CRP during evaluation."
+      },
+      {
+        code: "ABG",
+        full: "Arterial Blood Gas",
+        zh: "動脈血液氣體分析",
+        category: "發炎與血氣檢驗",
+        note: "常用於呼吸或酸鹼平衡相關評估的檢驗項目，需依檢驗單單位與參考區間判讀。",
+        checkTip: "與一般靜脈抽血檢驗不同，整理時留意檢體類型與報告說明。",
+        sample: "ABG and chest evaluation noted in chart."
+      }
     ];
 
-    const STOPWORDS = new Set([
-      "the", "and", "for", "with", "from", "that", "this", "what", "when", "where",
-      "which", "into", "onto", "over", "under", "then", "than", "they", "them",
-      "their", "there", "here", "have", "has", "had", "were", "was", "are", "is",
-      "be", "been", "being", "will", "would", "could", "should", "can", "may",
-      "might", "must", "not", "but", "all", "any", "some", "each", "more", "most",
-      "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-      "his", "her", "him", "she", "you", "your", "out", "off", "back", "just", "like",
-      "says", "said", "grabs", "deal"
-    ]);
+    const searchInput = document.getElementById("searchInput");
+    const categorySelect = document.getElementById("categorySelect");
+    const cardGrid = document.getElementById("cardGrid");
+    const resetFilterBtn = document.getElementById("resetFilterBtn");
 
-    const el = {
-      modeBanner: document.getElementById("modeBanner"),
-      focusMode: document.getElementById("focusMode"),
-      photoInput: document.getElementById("photoInput"),
-      photoPreviewWrap: document.getElementById("photoPreviewWrap"),
-      photoPreviewImg: document.getElementById("photoPreviewImg"),
-      sourceNote: document.getElementById("sourceNote"),
-      apiKey: document.getElementById("apiKey"),
-      vocabCol: document.getElementById("vocabCol"),
-      abbrCol: document.getElementById("abbrCol"),
-      summaryCol: document.getElementById("summaryCol"),
-      quizList: document.getElementById("quizList"),
-      statusBox: document.getElementById("statusBox")
-    };
+    function renderCards() {
+      const q = searchInput.value.trim().toLowerCase();
+      const cat = categorySelect.value;
 
-    let currentImageFile = null;
-    let currentImageDataUrl = "";
-
-    function updateModeBanner() {
-      const hasKey = Boolean(el.apiKey.value.trim());
-      if (hasKey) {
-        el.modeBanner.innerHTML = "目前運作模式：<strong>Gemini 雲端結構化整理模式</strong>（已填入 API Key，將結合文字與圖片進行分析）。";
-      } else {
-        el.modeBanner.innerHTML = "目前運作模式：<strong>免 Key 本機整理與隨機題庫模式</strong>（不需 API Key 也能直接使用；建議拍照時聚焦單一段落，辨識後可按「清理 OCR 雜訊」讓文字更乾淨）。";
-      }
-    }
-
-    function showStatus(msg) {
-      el.statusBox.textContent = msg;
-      el.statusBox.style.display = "block";
-      setTimeout(() => { el.statusBox.style.display = "none"; }, 4000);
-    }
-
-    function cleanOcrText(rawText) {
-      if (!rawText) return "";
-      const lines = rawText
-        .split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(Boolean)
-        .map(line => {
-          // 清理開頭常見的符號/邊界雜訊與單獨跳號
-          let s = line
-            .replace(/^[=<>|~+*•·●▪▸\-_.:;,]+\s*/g, "")
-            .replace(/^\d{1,2}\s+(?=[A-Z])/, "")
-            .replace(/\s+[|=]+\s+/g, " ")
-            .replace(/^\|\s+(?=[a-zA-Z])/, "I ")
-            .replace(/\s{2,}/g, " ")
-            .trim();
-          return s;
-        })
-        .filter(line => {
-          // 過濾純符號或極短無意義亂碼行
-          const alphaNumCount = (line.match(/[A-Za-z0-9]/g) || []).length;
-          return alphaNumCount >= 3;
-        });
-
-      return lines.join("\n").trim();
-    }
-
-    function readFileAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("讀取圖片失敗"));
-        reader.readAsDataURL(file);
+      const filtered = TERM_DB.filter((item) => {
+        const matchCat = cat === "ALL" || item.category === cat;
+        const matchText =
+          !q ||
+          item.code.toLowerCase().includes(q) ||
+          item.full.toLowerCase().includes(q) ||
+          item.zh.toLowerCase().includes(q) ||
+          item.note.toLowerCase().includes(q) ||
+          item.checkTip.toLowerCase().includes(q);
+        return matchCat && matchText;
       });
-    }
 
-    async function runLocalOcr(imageSource) {
-      if (!window.Tesseract || typeof window.Tesseract.recognize !== "function") {
-        throw new Error("本機 OCR 元件未載入");
+      if (!filtered.length) {
+        cardGrid.innerHTML = '<div class="result-box">找不到符合條件的縮寫或檢驗項目，請嘗試其他關鍵字。</div>';
+        return;
       }
-      const { data } = await window.Tesseract.recognize(imageSource, "eng");
-      const raw = (data && data.text ? data.text : "").trim();
-      return cleanOcrText(raw);
+
+      cardGrid.innerHTML = filtered
+        .map(
+          (item) => `
+          <article class="abbr-card">
+            <div class="badge-row">
+              <span class="abbr-code">${item.code}</span>
+              <span class="cat-pill">${item.category}</span>
+            </div>
+            <div class="full-name">${item.full}（${item.zh}）</div>
+            <div class="meta-note">${item.note}</div>
+            <div class="check-note"><strong>整理核對提示：</strong>${item.checkTip}</div>
+            <div class="sample-note"><strong>語境範例：</strong>${item.sample}</div>
+          </article>
+        `
+        )
+        .join("");
     }
 
-    async function handlePhotoChange(e) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
+    searchInput.addEventListener("input", renderCards);
+    categorySelect.addEventListener("change", renderCards);
+    resetFilterBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      categorySelect.value = "ALL";
+      renderCards();
+    });
 
-      currentImageFile = file;
-      currentImageDataUrl = await readFileAsDataUrl(file);
-      el.photoPreviewImg.src = currentImageDataUrl;
-      el.photoPreviewWrap.style.display = "block";
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
 
-      if (!el.apiKey.value.trim()) {
-        showStatus("正在以本機 OCR 辨識並清理圖片文字...");
+    const noteInput = document.getElementById("noteInput");
+    const parseResult = document.getElementById("parseResult");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+
+    document.getElementById("loadSampleBtn").addEventListener("click", () => {
+      noteInput.value =
+        "PMH of HTN, DM, and PTSD; S/P C/S. Pt c/o SOB, ordered CBC, CRP, BUN/Cr, and ABG, with PRN/BID notes at OPD.";
+    });
+
+    document.getElementById("clearNoteBtn").addEventListener("click", () => {
+      noteInput.value = "";
+      parseResult.innerHTML = '<span class="meta-note">已清空輸入內容。</span>';
+    });
+
+    function matchTermInText(code, upperText) {
+      if (code === "Hb / Hgb") {
+        return /\b(HB|HGB)\b/.test(upperText);
+      }
+      if (code === "BUN/Cr") {
+        return /\bBUN\s*\/\s*CR\b|\bBUN\b|\bCR\b/.test(upperText);
+      }
+      if (code === "N/V") {
+        return /\bN\s*\/\s*V\b/.test(upperText);
+      }
+      if (code === "C/S") {
+        return /\bC\s*\/\s*S\b/.test(upperText);
+      }
+      if (code === "S/P") {
+        return /\bS\s*\/\s*P\b/.test(upperText);
+      }
+      if (code === "c/o") {
+        return /\bC\s*\/\s*O\b/.test(upperText);
+      }
+      const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").toUpperCase();
+      return new RegExp(`\\b${escaped}\\b`).test(upperText);
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", async () => {
+      const text = noteInput.value.trim();
+      if (!text) {
+        parseResult.innerHTML = '<span class="meta-note">請先輸入或填入一段病摘／檢驗句。</span>';
+        return;
+      }
+
+      const upperText = text.toUpperCase();
+      const matched = TERM_DB.filter((item) => matchTermInText(item.code, upperText));
+
+      let html = `<div><strong>辨識到的內建縮寫／檢驗詞彙（共 ${matched.length} 項）：</strong></div>`;
+      if (!matched.length) {
+        html += '<div class="hit-item meta-note">目前字庫未直接命中特定縮寫，可補充字庫或搭配 API 進行語境說明。</div>';
+      } else {
+        html += matched
+          .map(
+            (m) => `
+            <div class="hit-item">
+              <strong>${m.code}</strong> — ${m.full}（${m.zh}）<br/>
+              <span class="meta-note">${m.note}</span><br/>
+              <span class="check-note" style="display:inline-block;margin-top:4px;">核對提示：${m.checkTip}</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      const key = apiKeyInput.value.trim();
+      if (key) {
+        html += '<div id="aiSupplement" class="hit-item meta-note">正在呼叫 Gemini API 產生學習語境補充...</div>';
+        parseResult.innerHTML = html;
         try {
-          const recognized = await runLocalOcr(currentImageDataUrl);
-          if (recognized) {
-            el.sourceNote.value = recognized;
-            renderAll(getFallbackData(recognized, el.focusMode.value));
-            showStatus("已完成辨識與初步清理並更新卡片；若仍有漏字或誤字，可直接修改筆記框後再點生成。");
-          } else {
-            showStatus("未辨識出清楚文字，建議拍近一點或直接貼上課文段落。");
-          }
+          const resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      {
+                        text: `你是醫療資訊與病歷整理學習助教。請針對以下病摘或檢驗句做繁體中文學習拆解（列出出現的縮寫／檢驗概念與病歷整理重點，勿做醫療診斷或數值判讀）：\n${text}`
+                      }
+                    ]
+                  }
+                ]
+              })
+            }
+          );
+          const data = await resp.json();
+          const aiText =
+            data?.candidates?.[0]?.content?.parts?.[0]?.text || "未取得模型回應，請確認 API Key 或網路狀態。";
+          document.getElementById("aiSupplement").innerHTML = `<strong>AI 學習語境補充：</strong><div style="white-space:pre-line;margin-top:4px;">${aiText}</div>`;
         } catch (err) {
-          showStatus(`本機 OCR 暫無法使用（${err.message}），仍可直接貼上文字生成卡片。`);
+          document.getElementById("aiSupplement").innerHTML =
+            `<span class="meta-note">API 呼叫失敗（${err.message}），已保留離線字典拆解結果。</span>`;
         }
       } else {
-        showStatus("已載入圖片，按「生成三欄卡片與測驗」即可由 Gemini 辨識並整理！");
+        html +=
+          '<div class="hit-item meta-note">目前未輸入 API Key，已使用內建離線字典完成快速對照（無需金鑰即可正常使用）。</div>';
+        parseResult.innerHTML = html;
       }
-    }
+    });
 
-    function clearPhoto() {
-      currentImageFile = null;
-      currentImageDataUrl = "";
-      el.photoInput.value = "";
-      el.photoPreviewImg.removeAttribute("src");
-      el.photoPreviewWrap.style.display = "none";
-      showStatus("已移除上傳圖片。");
-    }
+    let score = 0;
+    let total = 0;
+    const quizBox = document.getElementById("quizBox");
+    const scoreText = document.getElementById("scoreText");
 
-    function pickRandomQuiz(quizPool) {
-      if (!Array.isArray(quizPool) || quizPool.length === 0) return [];
-      const idx = Math.floor(Math.random() * quizPool.length);
-      return quizPool[idx];
-    }
+    function generateQuestion() {
+      const target = TERM_DB[Math.floor(Math.random() * TERM_DB.length)];
+      const distractors = TERM_DB.filter((x) => x.code !== target.code)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+      const options = [target, ...distractors].sort(() => Math.random() - 0.5);
 
-    function extractDynamicVocab(noteText) {
-      const lower = (noteText || "").toLowerCase();
-      const matched = [];
-      for (const item of KNOWN_GLOSSARY) {
-        if (lower.includes(item.key)) {
-          matched.push({ term: item.term, zh: item.zh, note: item.note });
-        }
-        if (matched.length >= 3) break;
-      }
+      quizBox.innerHTML = `
+        <div><strong>題目：</strong>在病歷或檢驗紀錄中看到「<span class="abbr-code">${target.code}</span>」，最適合對應下列哪一項說明？</div>
+        <div id="optionsWrap"></div>
+        <div id="feedbackWrap" class="meta-note" style="margin-top:8px;"></div>
+      `;
 
-      if (matched.length < 3) {
-        const words = (noteText || "").match(/[A-Za-z][A-Za-z-]{4,}/g) || [];
-        const seen = new Set(matched.map(m => m.term.toLowerCase()));
-        for (const w of words) {
-          const lw = w.toLowerCase();
-          if (STOPWORDS.has(lw) || seen.has(lw)) continue;
-          seen.add(lw);
-          matched.push({
-            term: w,
-            zh: "課文／筆記詞彙（免 Key 擷取）",
-            note: `出現在目前輸入段落中的詞彙；免 Key 模式下僅提供詞彙定位，確切詞性與中文義請對照講義或字典確認。`
-          });
-          if (matched.length >= 3) break;
-        }
-      }
+      const wrap = document.getElementById("optionsWrap");
+      const feedback = document.getElementById("feedbackWrap");
+      let answered = false;
 
-      return matched;
-    }
-
-    function extractDynamicAbbr(noteText, mode) {
-      const text = noteText || "";
-      const found = [];
-      const upperMatches = text.match(/\b[A-Z]{2,6}(?:-[A-Z0-9]{1,4})?\b/g) || [];
-      const seen = new Set();
-
-      const knownAbbrMap = {
-        "EHR": { full: "Electronic Health Record", check: "電子健康紀錄；跨院或跨系統範圍定義需對照課程說明。" },
-        "RBAC": { full: "Role-Based Access Control", check: "基於角色的存取控制；權限分級與稽核規範依機構政策與法規而定。" },
-        "ICD-10-CM": { full: "International Classification of Diseases, 10th Revision, Clinical Modification", check: "診斷分類編碼系統；實際編碼規則與版本以官方與課程規範為準。" },
-        "PPV": { full: "Positive Predictive Value", check: "陽性預測值；實際解讀時需留意群體盛行率與檢驗定義。" },
-        "NPV": { full: "Negative Predictive Value", check: "陰性預測值；需核對基準檢驗標準（reference standard）定義。" },
-        "HL7": { full: "Health Level Seven", check: "醫療資訊交換標準家族，版本差異需對照課程。" },
-        "FHIR": { full: "Fast Healthcare Interoperability Resources", check: "需核對講義指定版本與資源定義。" },
-        "LOINC": { full: "Logical Observation Identifiers Names and Codes", check: "主要用於檢驗與臨床觀察代碼，使用前請查官方編碼表。" }
-      };
-
-      for (const token of upperMatches) {
-        if (seen.has(token) || token === "OCR") continue;
-        seen.add(token);
-        if (knownAbbrMap[token]) {
-          found.push({ abbr: token, ...knownAbbrMap[token] });
-        } else {
-          found.push({
-            abbr: token,
-            full: "原文出現的大寫縮寫或專有名詞",
-            check: "多義縮寫或專有名詞需依前後文與課程講義／權威詞庫核對全名。"
-          });
-        }
-        if (found.length >= 3) break;
-      }
-
-      if (!found.length) {
-        if (mode === "檢驗與研究指標複習") {
-          found.push({ abbr: "PPV / NPV", full: "Positive / Negative Predictive Value", check: "需留意盛行率與基準標準定義，依課程教材核對。" });
-        } else if (mode === "英文授課詞彙拆解") {
-          found.push({ abbr: "e.g. / i.e.", full: "exempli gratia / id est", check: "分別代表「舉例來說」與「也就是說」，請勿混用。" });
-        } else {
-          found.push({ abbr: "EHR", full: "Electronic Health Record", check: "電子健康紀錄；實際範圍與規範請對照課程說明。" });
-        }
-      }
-
-      return found;
-    }
-
-    function getFallbackData(noteText, mode) {
-      const cleaned = cleanOcrText(noteText || "");
-      const firstSentence = (cleaned.split(/[.!?。\n]/)[0] || "").trim();
-      const snippet = firstSentence.length > 75 ? `${firstSentence.slice(0, 75)}...` : (firstSentence || "目前輸入內容");
-
-      const vocab = extractDynamicVocab(cleaned);
-      const abbr = extractDynamicAbbr(cleaned, mode);
-      const leadTerm = (vocab[0] && vocab[0].term) || "核心詞彙";
-
-      const summary = [
-        {
-          point: `目前輸入摘要（${mode}｜免 Key）`,
-          detail: `依據目前文字擷取起點：「${snippet}」，未額外補寫原文未提及的事實或數值。`
-        },
-        {
-          point: "詞彙與上下文對照",
-          detail: `本次先聚焦「${leadTerm}」等詞彙；若由整頁課本拍照辨識，建議只拍單一段落並先核對拼字再看解析。`
-        },
-        {
-          point: "查證提醒",
-          detail: "涉及專有名詞定義、縮寫全名或數值指標時，請務必回頭核對課程講義、課本原文或權威詞庫。"
-        }
-      ];
-
-      const quizPool = [
-        [
-          {
-            question: `1. 在目前這段內容中，看到「${leadTerm}」時，最應該先做哪一步確認？`,
-            answer: "先對照課文或筆記的前後句與拼字是否完整，再依課程講義或字典確認確切意思，避免只看單字猜測。"
-          },
-          {
-            question: "2. 免 Key 模式下拍整頁課本為什麼有時會和課文略有出入？",
-            answer: "因為整頁雙欄、行號或手寫註記容易干擾本機 OCR 辨識；拍局部段落並清理雜訊後，文字與整理會更清楚。"
-          }
-        ],
-        [
-          {
-            question: "1. 為什麼在整理輸入筆記或辨識文字時，不能自行補寫未提及的細節？",
-            answer: "因為這屬於學習與資訊整理工具，自行猜測或補寫容易引入錯誤或混淆情境，保留原文邊界並標示查證才安全。"
-          },
-          {
-            question: `2. 在「${mode}」焦點下，遇到不確定或有多種解釋的詞彙／縮寫時該怎麼辦？`,
-            answer: "標示需查證並回頭核對課程教材、標準文件或權威詞庫，不直接當作唯一標準。"
-          }
-        ]
-      ];
-
-      return {
-        vocab,
-        abbr,
-        summary,
-        quiz: pickRandomQuiz(quizPool)
-      };
-    }
-
-    function renderAll(data) {
-      el.vocabCol.innerHTML = (data.vocab || []).map(v => `
-        <div class="entry">
-          <div><strong>${v.term}</strong> <span class="badge">${v.zh || "詞彙"}</span></div>
-          <div>${v.note}</div>
-        </div>
-      `).join("");
-
-      el.abbrCol.innerHTML = (data.abbr || []).map(a => `
-        <div class="entry">
-          <div><strong>${a.abbr}</strong></div>
-          <div>${a.full}</div>
-          <div style="color: var(--muted); font-size: 0.82rem;">核對提示：${a.check}</div>
-        </div>
-      `).join("");
-
-      el.summaryCol.innerHTML = (data.summary || []).map(s => `
-        <div class="entry">
-          <div><strong>${s.point}</strong></div>
-          <div>${s.detail}</div>
-        </div>
-      `).join("");
-
-      el.quizList.innerHTML = (data.quiz || []).map((q, idx) => `
-        <div class="quiz-item">
-          <div><strong>${q.question}</strong></div>
-          <button type="button" class="btn-secondary" style="margin-top: 8px; padding: 6px 12px; font-size: 0.84rem;" data-qidx="${idx}">顯示／隱藏解析</button>
-          <div class="answer-box" id="ans-${idx}">${q.answer}</div>
-        </div>
-      `).join("");
-
-      el.quizList.querySelectorAll("button[data-qidx]").forEach(btn => {
+      options.forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quiz-option";
+        btn.textContent = `${opt.full}（${opt.zh}）`;
         btn.addEventListener("click", () => {
-          const box = document.getElementById(`ans-${btn.dataset.qidx}`);
-          if (box) {
-            box.style.display = box.style.display === "block" ? "none" : "block";
-          }
-        });
-      });
-    }
+          if (answered) return;
+          answered = true;
+          total += 1;
 
-    async function callGemini(noteText, mode, apiKey, imageFile, imageDataUrl) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const promptText = `你是輔助大學生整理英文授課筆記與專業詞彙的學習助手。
-嚴格遵守以下規則：
-1. 只能依據使用者提供的「筆記內容」或「上傳圖片中的文字」與明確定義進行整理與出題，不得捏造未提及的數據、診斷或結論。
-2. 遇到縮寫有多義或標準/數值需要核對時，務必在 check 或 answer 中提醒核對講義或權威詞庫。
-3. 請以繁體中文輸出 JSON。
-
-整理焦點：${mode}
-筆記內容：
-${noteText || "（請以圖片內容為主）"}`;
-
-      const parts = [{ text: promptText }];
-      if (imageFile && imageDataUrl && imageDataUrl.includes(",")) {
-        const base64Data = imageDataUrl.split(",")[1];
-        parts.push({
-          inlineData: {
-            mimeType: imageFile.type || "image/jpeg",
-            data: base64Data
-          }
-        });
-      }
-
-      const body = {
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              vocab: {
-                type: "ARRAY",
-                items: {
-                  type: "OBJECT",
-                  properties: {
-                    term: { type: "STRING" },
-                    zh: { type: "STRING" },
-                    note: { type: "STRING" }
-                  },
-                  required: ["term", "zh", "note"]
-                }
-              },
-              abbr: {
-                type: "ARRAY",
-                items: {
-                  type: "OBJECT",
-                  properties: {
-                    abbr: { type: "STRING" },
-                    full: { type: "STRING" },
-                    check: { type: "STRING" }
-                  },
-                  required: ["abbr", "full", "check"]
-                }
-              },
-              summary: {
-                type: "ARRAY",
-                items: {
-                  type: "OBJECT",
-                  properties: {
-                    point: { type: "STRING" },
-                    detail: { type: "STRING" }
-                  },
-                  required: ["point", "detail"]
-                }
-              },
-              quiz: {
-                type: "ARRAY",
-                items: {
-                  type: "OBJECT",
-                  properties: {
-                    question: { type: "STRING" },
-                    answer: { type: "STRING" }
-                  },
-                  required: ["question", "answer"]
-                }
+          if (opt.code === target.code) {
+            score += 1;
+            btn.classList.add("correct");
+            feedback.innerHTML = `答對了！<strong>${target.code}</strong> 代表 ${target.full}（${target.zh}）。${target.note}`;
+          } else {
+            btn.classList.add("wrong");
+            Array.from(wrap.children).forEach((b) => {
+              if (b.textContent.startsWith(target.full)) {
+                b.classList.add("correct");
               }
-            },
-            required: ["vocab", "abbr", "summary", "quiz"]
+            });
+            feedback.innerHTML = `這題答錯囉，正確答案是 <strong>${target.code}（${target.full}／${target.zh}）</strong>。${target.note}`;
           }
-        }
-      };
-
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
+          scoreText.textContent = `目前得分：${score} / ${total}`;
+        });
+        wrap.appendChild(btn);
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-      return JSON.parse(text);
     }
 
-    async function handleGenerate() {
-      const noteText = el.sourceNote.value.trim();
-      const mode = el.focusMode.value;
-      const apiKey = el.apiKey.value.trim();
+    document.getElementById("newQuizBtn").addEventListener("click", generateQuestion);
 
-      if (!noteText && !currentImageFile) {
-        showStatus("請先輸入英文課堂筆記／關鍵字，或上傳一張筆記圖片。");
-        return;
-      }
-
-      if (!apiKey) {
-        renderAll(getFallbackData(noteText, mode));
-        showStatus("免 Key 模式已依目前內容與焦點更新卡片並隨機抽取測驗題組。");
-        return;
-      }
-
-      showStatus("正在辨識與整理詞彙、縮寫、測驗題...");
-      try {
-        const result = await callGemini(noteText, mode, apiKey, currentImageFile, currentImageDataUrl);
-        renderAll(result);
-        showStatus("已完成 Gemini 結構化整理！");
-      } catch (err) {
-        renderAll(getFallbackData(noteText, mode));
-        showStatus(`API 呼叫失敗（${err.message}），已切換為免 Key 整理與隨機題庫。`);
-      }
-    }
-
-    el.apiKey.addEventListener("input", updateModeBanner);
-    document.getElementById("pickPhotoBtn").addEventListener("click", () => {
-      el.photoInput.click();
-    });
-
-    document.getElementById("cleanOcrBtn").addEventListener("click", () => {
-      const cleaned = cleanOcrText(el.sourceNote.value);
-      el.sourceNote.value = cleaned;
-      renderAll(getFallbackData(cleaned, el.focusMode.value));
-      showStatus("已清理常見 OCR 雜訊並更新下方卡片。");
-    });
-
-    el.photoInput.addEventListener("change", handlePhotoChange);
-    document.getElementById("clearPhotoBtn").addEventListener("click", clearPhoto);
-    document.getElementById("ocrOnlyBtn").addEventListener("click", async () => {
-      if (!currentImageDataUrl) {
-        showStatus("請先選擇或拍攝一張圖片。");
-        return;
-      }
-      showStatus("正在辨識並清理圖片文字...");
-      try {
-        const recognized = await runLocalOcr(currentImageDataUrl);
-        if (recognized) {
-          el.sourceNote.value = recognized;
-          renderAll(getFallbackData(recognized, el.focusMode.value));
-          showStatus("已將清理後的辨識文字填入並更新三欄卡片，請核對後再生成。");
-        } else {
-          showStatus("未能辨識出清楚文字，建議拍近一點或直接貼上課文段落。");
-        }
-      } catch (err) {
-        showStatus(`辨識失敗（${err.message}），仍可貼上文字後生成卡片。`);
-      }
-    });
-
-    document.getElementById("generateBtn").addEventListener("click", handleGenerate);
-    document.getElementById("sampleBtn").addEventListener("click", () => {
-      const mode = el.focusMode.value;
-      if (SAMPLE_NOTES[mode]) {
-        el.sourceNote.value = SAMPLE_NOTES[mode];
-      }
-      handleGenerate();
-    });
-
-    updateModeBanner();
-    renderAll(getFallbackData(el.sourceNote.value, el.focusMode.value));
+    renderCards();
+    generateQuestion();
   </script>
 </body>
 </html>
