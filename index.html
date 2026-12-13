@@ -263,7 +263,10 @@
           </select>
 
           <label for="photoInput">拍照或上傳筆記／講義圖片（選填）</label>
-          <input id="photoInput" type="file" accept="image/*" capture="environment" />
+          <div class="btn-group" style="margin-top: 4px; margin-bottom: 6px;">
+            <button type="button" class="btn-secondary" id="pickPhotoBtn">選擇照片或檔案</button>
+          </div>
+          <input id="photoInput" type="file" accept="image/*" style="display: none;" />
 
           <div class="photo-preview-wrap" id="photoPreviewWrap">
             <img id="photoPreviewImg" alt="已上傳的筆記圖片預覽" />
@@ -699,6 +702,10 @@ ${noteText || "（請以圖片內容為主）"}`;
         showStatus(`API 呼叫失敗（${err.message}），已切換為內建整理與隨機題庫。`);
       }
     }
+
+    document.getElementById("pickPhotoBtn").addEventListener("click", () => {
+      el.photoInput.click();
+    });
 
     el.photoInput.addEventListener("change", handlePhotoChange);
     document.getElementById("clearPhotoBtn").addEventListener("click", clearPhoto);
