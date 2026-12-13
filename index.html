@@ -155,7 +155,7 @@
     }
 
     .status-msg {
-      margin-top: 10px;
+      margin-top: 12px;
       padding: 10px 12px;
       border-radius: 10px;
       background: var(--success-bg);
@@ -221,7 +221,6 @@
     </header>
 
     <div class="grid">
-      <!-- 左側：設定區 -->
       <div>
         <div class="card">
           <h2>1. 活動與名單設定</h2>
@@ -266,9 +265,9 @@
           <input id="preferences" type="text" value="男女皆宜、實用為主、避免易碎品與難攜帶物品" />
 
           <div class="btn-group">
-            <button class="btn-primary" id="runAllBtn">產生分組、配對與預算</button>
-            <button class="btn-secondary" id="demoBtn">載入範例資料</button>
-            <button class="btn-ghost" id="shareUrlBtn">複製分享網址</button>
+            <button type="button" class="btn-primary" id="runAllBtn">產生分組、配對與預算</button>
+            <button type="button" class="btn-secondary" id="demoBtn">載入範例資料</button>
+            <button type="button" class="btn-ghost" id="shareUrlBtn">複製分享網址</button>
           </div>
           <div class="status-msg" id="statusMsg"></div>
         </div>
@@ -303,7 +302,7 @@
           </div>
 
           <div class="btn-group">
-            <button class="btn-primary" id="personalGiftBtn">推薦個人專屬禮物</button>
+            <button type="button" class="btn-primary" id="personalGiftBtn">推薦個人專屬禮物</button>
           </div>
         </div>
 
@@ -313,13 +312,595 @@
           <input id="apiKeyInput" type="password" placeholder="貼上 AIza...；留空時自動使用內建情境推理模式" />
           <div class="hint">未填寫 API Key 也能正常使用所有本地演算法與情境推薦；填入後可由 Gemini 2.5 Flash 即時生成。</div>
           <div class="btn-group">
-            <button class="btn-primary" id="aiSuggestBtn">使用 Gemini AI 生成全套建議</button>
+            <button type="button" class="btn-primary" id="aiSuggestBtn">使用 Gemini AI 生成全套建議</button>
           </div>
+          <div class="status-msg" id="aiStatusMsg"></div>
         </div>
       </div>
 
-      <!-- 右側：結果區 -->
       <div>
         <div class="card">
           <h2>個人專屬禮物推薦結果</h2>
-          <div id="personal
+          <div id="personalGiftResult" class="ideas-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2>交換禮物配對結果（錯排防重複）</h2>
+          <div class="hint" style="margin-bottom: 10px;">點擊「顯示/隱藏」可逐一揭曉，避免現場提前破梗。</div>
+          <div id="pairResult" class="result-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>活動分組結果</h2>
+          <div id="groupResult" class="result-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>整體預算分配與採買／禮物清單（共 6 項）</h2>
+          <div id="budgetAiResult" class="result-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "party_helper_state_v4";
+
+    const el = {
+      eventName: document.getElementById("eventName"),
+      sceneType: document.getElementById("sceneType"),
+      groupCount: document.getElementById("groupCount"),
+      budgetPerPerson: document.getElementById("budgetPerPerson"),
+      totalBudgetPreview: document.getElementById("totalBudgetPreview"),
+      memberList: document.getElementById("memberList"),
+      preferences: document.getElementById("preferences"),
+      targetPersonSelect: document.getElementById("targetPersonSelect"),
+      targetBudget: document.getElementById("targetBudget"),
+      targetRelation: document.getElementById("targetRelation"),
+      targetTraits: document.getElementById("targetTraits"),
+      apiKeyInput: document.getElementById("apiKeyInput"),
+      personalGiftResult: document.getElementById("personalGiftResult"),
+      pairResult: document.getElementById("pairResult"),
+      groupResult: document.getElementById("groupResult"),
+      budgetAiResult: document.getElementById("budgetAiResult"),
+      statusMsg: document.getElementById("statusMsg"),
+      aiStatusMsg: document.getElementById("aiStatusMsg")
+    };
+
+    function showStatus(text, targetEl = el.statusMsg) {
+      if (!targetEl) return;
+      targetEl.textContent = text;
+      targetEl.style.display = "block";
+      setTimeout(() => {
+        targetEl.style.display = "none";
+      }, 3600);
+    }
+
+    function parseMembers() {
+      const raw = (el.memberList && el.memberList.value) ? el.memberList.value : "";
+      return raw
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          const parts = line.split("/");
+          return {
+            name: (parts[0] || "參與者").trim(),
+            tag: (parts[1] || "一般").trim()
+          };
+        });
+    }
+
+    function syncTargetPersonOptions() {
+      if (!el.targetPersonSelect) return;
+      const members = parseMembers();
+      const prev = el.targetPersonSelect.value;
+
+      if (!members.length) {
+        el.targetPersonSelect.innerHTML = `<option value="指定對象|一般">指定對象（一般）</option>`;
+        return;
+      }
+
+      el.targetPersonSelect.innerHTML = "";
+      members.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = `${m.name}|${m.tag}`;
+        opt.textContent = `${m.name}（${m.tag}）`;
+        el.targetPersonSelect.appendChild(opt);
+      });
+
+      if (prev && [...el.targetPersonSelect.options].some(o => o.value === prev)) {
+        el.targetPersonSelect.value = prev;
+      } else {
+        el.targetPersonSelect.selectedIndex = 0;
+      }
+    }
+
+    function updateBudgetPreview() {
+      const members = parseMembers();
+      const per = Math.max(0, Number(el.budgetPerPerson.value) || 0);
+      const total = members.length * per;
+      el.totalBudgetPreview.value = `${total.toLocaleString()} NTD（${members.length} 人 × ${per} 元）`;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function generateDerangement(members) {
+      if (members.length < 2) return [];
+      let receivers = shuffleArray(members);
+
+      for (let i = 0; i < members.length; i++) {
+        if (receivers[i].name === members[i].name) {
+          const swapIdx = (i + 1) % members.length;
+          [receivers[i], receivers[swapIdx]] = [receivers[swapIdx], receivers[i]];
+        }
+      }
+
+      const last = members.length - 1;
+      if (receivers[last].name === members[last].name && members.length >= 2) {
+        [receivers[last], receivers[0]] = [receivers[0], receivers[last]];
+      }
+
+      return members.map((giver, idx) => ({
+        giver,
+        receiver: receivers[idx],
+        revealed: false
+      }));
+    }
+
+    function renderPairs(pairs) {
+      if (!pairs.length) {
+        el.pairResult.innerHTML = `<div class="item-box">請至少輸入 2 位參與者才能進行交換禮物配對。</div>`;
+        return;
+      }
+
+      el.pairResult.innerHTML = "";
+      pairs.forEach((p, index) => {
+        const box = document.createElement("div");
+        box.className = "item-box";
+
+        const label = document.createElement("span");
+        label.className = "item-title";
+        label.textContent = `${p.giver.name} (${p.giver.tag}) → `;
+
+        const target = document.createElement("span");
+        target.textContent = p.revealed ? `${p.receiver.name} (${p.receiver.tag})` : "●●●●";
+
+        const toggleBtn = document.createElement("span");
+        toggleBtn.className = "mask-pill";
+        toggleBtn.textContent = p.revealed ? "隱藏" : "顯示";
+        toggleBtn.addEventListener("click", () => {
+          pairs[index].revealed = !pairs[index].revealed;
+          renderPairs(pairs);
+        });
+
+        box.append(label, target, toggleBtn);
+        el.pairResult.appendChild(box);
+      });
+    }
+
+    function generateGroups(members, groupCount) {
+      const safeGroups = Math.max(1, Math.min(groupCount || 1, Math.max(1, members.length)));
+      const shuffled = shuffleArray(members);
+      const groups = Array.from({ length: safeGroups }, () => []);
+
+      shuffled.forEach((m, idx) => {
+        groups[idx % safeGroups].push(m);
+      });
+
+      return groups;
+    }
+
+    function renderGroups(groups) {
+      if (!groups.length || groups.every(g => g.length === 0)) {
+        el.groupResult.innerHTML = `<div class="item-box">尚無可分組的參與者。</div>`;
+        return;
+      }
+
+      el.groupResult.innerHTML = groups
+        .map((g, i) => {
+          const text = g.map(m => `${m.name}（${m.tag}）`).join("、") || "空組";
+          return `
+            <div class="item-box">
+              <div class="item-title">第 ${i + 1} 組 <span class="badge">${g.length} 人</span></div>
+              <div>${text}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function getPersonalFallback(targetLabel, budget, relation, traits) {
+      const cap = (ratio) => Math.max(50, Math.round((budget * ratio) / 10) * 10);
+      const combined = `${targetLabel} ${traits}`;
+
+      if (/3C|電腦|配件|實用/i.test(combined)) {
+        return [
+          { item_name: "氮化鎵 PD 快充頭／三合一編織快充線", estimated_price: cap(0.90), category: "高頻實用", reason: `針對「${targetLabel}」與「${traits}」，宿舍與教室充電都能直接派上用場。` },
+          { item_name: "雙接頭 Type-C / USB-A 高速隨身碟", estimated_price: cap(0.85), category: "課業神隊友", reason: `適合「${relation}」，交報告或跨裝置傳檔非常方便且體積小。` },
+          { item_name: "磁吸桌面理線器＋簡約 3C 收納包", estimated_price: cap(0.65), category: "桌面整潔", reason: "不占宿舍桌面空間，能把充電線與耳機收得整齊。" },
+          { item_name: "可折疊鋁合金筆電／平板散熱支架", estimated_price: cap(0.95), category: "學習效率", reason: "適合常在宿舍或咖啡廳用電腦的同學，實用度高且不易撞禮。" }
+        ];
+      }
+
+      if (/香氛|保暖|護手|舒壓/i.test(combined)) {
+        return [
+          { item_name: "無火擴香石／木質調小瓶擴香組", estimated_price: cap(0.88), category: "宿舍氛圍", reason: `貼合「${targetLabel}」喜好，不用點火在宿舍也能安全使用。` },
+          { item_name: "質感護手霜＋潤唇膏冬季禮盒", estimated_price: cap(0.75), category: "日常保養", reason: `適合「${relation}」的貼心選擇，冬天隨身放包包很實用。` },
+          { item_name: "USB 恆溫杯墊或法蘭絨輕量小毛毯", estimated_price: cap(0.92), category: "冬季保暖", reason: "在冷氣房或冬天趕作業時很有感，體積好收納。" },
+          { item_name: "蒸氣眼罩禮盒＋花草茶包組合", estimated_price: cap(0.68), category: "考前舒壓", reason: "消耗型禮物不占空間，考期熬夜後敷一片最放鬆。" }
+        ];
+      }
+
+      if (/零食|甜點|吃|咖啡|茶/i.test(combined)) {
+        return [
+          { item_name: "精品濾掛咖啡／手搖風味茶包禮盒", estimated_price: cap(0.82), category: "飲品享受", reason: `針對「${targetLabel}」，早八上課或趕報告時泡一杯剛剛好。` },
+          { item_name: "人氣手工餅乾或法式費南雪鐵盒", estimated_price: cap(0.92), category: "質感甜點", reason: `適合「${relation}」，包裝體面且吃完鐵盒還能拿來收納。` },
+          { item_name: "無糖氣泡飲＋進口堅果隨手包組合", estimated_price: cap(0.75), category: "健康零嘴", reason: "兼顧解饞與低負擔，放在宿舍隨時都能吃。" },
+          { item_name: "連鎖咖啡廳／超商電子禮物卡＋提袋", estimated_price: cap(0.95), category: "零失誤首選", reason: "完全不會買錯口味，還能讓對方自由挑選喜歡的飲品甜點。" }
+        ];
+      }
+
+      return [
+        { item_name: "陶瓷內膽保溫隨行杯", estimated_price: cap(0.90), category: "日常必備", reason: `符合「${relation}」送禮分寸，裝咖啡或茶飲都不留異味。` },
+        { item_name: "日系多夾層隨身收納包／筆袋", estimated_price: cap(0.72), category: "文具小物", reason: `依「${traits}」挑選，體積輕巧且上課通勤每天都用得到。` },
+        { item_name: "迷你行動電源（自帶線款）", estimated_price: cap(0.95), category: "外出救星", reason: "免額外帶線就能幫手機充電，男女皆宜最不容易踩雷。" },
+        { item_name: "經典派對口袋桌遊（如情書／犯人在跳舞）", estimated_price: cap(0.78), category: "互動同樂", reason: "盒身小巧好攜帶，聚會或下課空堂都能跟朋友一起玩。" }
+      ];
+    }
+
+    function renderPersonalGifts(items, targetLabel, relation) {
+      el.personalGiftResult.innerHTML = items
+        .map(item => `
+          <div class="item-box">
+            <div class="item-title">${item.item_name} <span class="badge">約 ${item.estimated_price} 元</span> <span class="badge">${item.category}</span></div>
+            <div style="font-size: 0.84rem; color: #2563eb; margin-bottom: 4px;">推薦給：${targetLabel}（${relation}）</div>
+            <div style="font-size: 0.9rem; color: #374151;">${item.reason}</div>
+          </div>
+        `)
+        .join("");
+    }
+
+    function renderAiOutput(data) {
+      const breakdownHtml = (data.budget_breakdown || [])
+        .map(b => `<li><strong>${b.category}</strong>：約 ${Number(b.amount || 0).toLocaleString()} 元（${b.note}）</li>`)
+        .join("");
+
+      const ideasHtml = (data.gift_ideas || [])
+        .map(item => `
+          <div class="item-box">
+            <div class="item-title">${item.item_name} <span class="badge">約 ${item.estimated_price} 元</span> <span class="badge">${item.category}</span></div>
+            <div style="font-size: 0.9rem; color: #374151;">${item.reason}</div>
+          </div>
+        `)
+        .join("");
+
+      el.budgetAiResult.innerHTML = `
+        <div class="item-box">
+          <div class="item-title">預算分配建議（${data.mode_label || "內建情境推理模式"}）</div>
+          <ul style="margin: 6px 0 0; padding-left: 20px;">${breakdownHtml}</ul>
+        </div>
+        <div class="ideas-grid">${ideasHtml}</div>
+      `;
+    }
+
+    function getFallbackSuggestions(members, perBudget, scene, pref) {
+      const count = Math.max(1, members.length);
+      const total = count * perBudget;
+      const cap = (ratio) => Math.max(50, Math.round((perBudget * ratio) / 10) * 10);
+
+      if (scene === "多人聚餐與採買") {
+        return {
+          mode_label: "聚餐與採買情境（內建模式）",
+          budget_breakdown: [
+            { category: "主食與熱食餐點（55%）", amount: Math.round(total * 0.55), note: `每人約 ${Math.round(perBudget * 0.55)} 元，建議訂購披薩、炸物拼盤或合菜` },
+            { category: "飲品與甜點點心（20%）", amount: Math.round(total * 0.20), note: `每人約 ${Math.round(perBudget * 0.20)} 元，含無糖茶飲、氣泡飲與小蛋糕` },
+            { category: "免洗餐具與場地布置（15%）", amount: Math.round(total * 0.15), note: `每人約 ${Math.round(perBudget * 0.15)} 元，含紙盤、垃圾袋與桌布` },
+            { category: "遊戲小獎品與預備金（10%）", amount: Math.round(total * 0.10), note: `每人約 ${Math.round(perBudget * 0.10)} 元，用於抽獎或臨時加點` }
+          ],
+          gift_ideas: [
+            { item_name: "大份量分享餐 / 披薩拼盤組合", estimated_price: cap(0.55), category: "主食採買", reason: `適合 ${count} 人分食，人均成本好控制且飽足感高。` },
+            { item_name: "無糖綠茶＋氣泡水＋果汁箱購組", estimated_price: cap(0.20), category: "飲品配置", reason: "兼顧不喝含糖飲料與喜歡甜飲的同學。" },
+            { item_name: "鹹甜小點拼盤（洋芋片／餅乾／泡芙）", estimated_price: cap(0.25), category: "聊天點心", reason: "方便邊聊天邊拿取，適合破冰與桌遊時段。" },
+            { item_name: "加厚紙盤、紙杯與大尺寸垃圾袋組", estimated_price: cap(0.15), category: "現場耗材", reason: "避免場地善後混亂，提升活動收尾效率。" },
+            { item_name: "超商百元禮券或飲料提袋（遊戲獎品）", estimated_price: cap(0.30), category: "互動獎勵", reason: `符合「${pref}」，當作分組競賽小獎品最受歡迎。` },
+            { item_name: "濕紙巾、酒精噴霧與衛生紙補充包", estimated_price: cap(0.12), category: "衛生備品", reason: "聚餐吃手拿食物必備，細節貼心不踩雷。" }
+          ]
+        };
+      }
+
+      if (scene === "系上活動分組") {
+        return {
+          mode_label: "系上活動分組情境（內建模式）",
+          budget_breakdown: [
+            { category: "各組破冰道具與文具耗材（40%）", amount: Math.round(total * 0.40), note: `平均每組約 ${Math.round((total * 0.40) / Math.max(1, Number(el.groupCount.value) || 1))} 元` },
+            { category: "優勝組別獎勵品（35%）", amount: Math.round(total * 0.35), note: "集中購買實用獎品，提升分組競賽投入度" },
+            { category: "活動期間茶水與能量小點（15%）", amount: Math.round(total * 0.15), note: "補充體力，適合長時間迎新或工作坊" },
+            { category: "機動備用金（10%）", amount: Math.round(total * 0.10), note: "應對臨時增補名牌或緊急採購" }
+          ],
+          gift_ideas: [
+            { item_name: "彩色白板筆、便利貼與海報紙組", estimated_price: cap(0.45), category: "分組道具", reason: "適合分組討論、腦力激盪與上台發表。" },
+            { item_name: "識別證套與分組色帶／貼紙組", estimated_price: cap(0.30), category: "隊伍辨識", reason: "讓跨系級組員快速認識彼此名字與組別。" },
+            { item_name: "雙接頭隨身碟 / 桌面理線器", estimated_price: cap(0.90), category: "優勝獎品", reason: `符合「${pref}」，學生日常都用得到。` },
+            { item_name: "獨立包裝小餅乾與能量棒禮盒", estimated_price: cap(0.40), category: "活動補給", reason: "方便依組別發放，衛生且不易受潮。" },
+            { item_name: "派對快問快答卡牌 / 簡易桌遊", estimated_price: cap(0.75), category: "破冰遊戲", reason: "適合慢熱同學快速融入小組互動。" },
+            { item_name: "客製化貼紙或迷你便條本紀念組", estimated_price: cap(0.35), category: "參加獎", reason: "單價低、好攜帶，人人有獎更有參與感。" }
+          ]
+        };
+      }
+
+      return {
+        mode_label: "聖誕交換禮物情境（內建模式）",
+        budget_breakdown: [
+          { category: "主禮物本體（75%）", amount: Math.round(total * 0.75), note: `建議單份禮物抓 ${cap(0.75)}～${perBudget} 元，把質感集中在本體` },
+          { category: "禮物袋、緞帶與祝福小卡（12%）", amount: Math.round(total * 0.12), note: `每人約 ${cap(0.12)} 元，提升拆禮物儀式感` },
+          { category: "現場茶點與抽籤道具（8%）", amount: Math.round(total * 0.08), note: `每人約 ${cap(0.08)} 元，營造聚會氛圍` },
+          { category: "彈性預備金（5%）", amount: Math.round(total * 0.05), note: `每人約 ${cap(0.05)} 元，應對運費或臨時加碼` }
+        ],
+        gift_ideas: [
+          { item_name: "PD 快充行動電源 / 雙接頭隨身碟", estimated_price: cap(0.95), category: "實用3C", reason: `契合「${pref}」條件，男女不拘且上課通勤高頻使用。` },
+          { item_name: "陶瓷內膽保溫杯或輕量隨行杯", estimated_price: cap(0.88), category: "生活日常", reason: "冬天裝熱飲或買超商咖啡都實用，體積適中好帶回宿舍。" },
+          { item_name: "三合一編織快充線＋桌面理線收納包", estimated_price: cap(0.70), category: "3C配件", reason: "價格落在預算內且不會有尺寸或款式不合的問題。" },
+          { item_name: "無火擴香石禮盒或冬季護手霜組", estimated_price: cap(0.78), category: "舒壓療癒", reason: "適合放在書桌或床頭，包裝體面且不易踩雷。" },
+          { item_name: "經典派對桌遊（如德國心臟病／情書）", estimated_price: cap(0.82), category: "聚會互動", reason: "拆完禮物當場就能跟大家一起玩，炒熱聚會氣氛。" },
+          { item_name: "超商／咖啡廳禮物卡＋質感帆布飲料提袋", estimated_price: cap(0.85), category: "零失誤安全牌", reason: "搭配實體提袋既有拆禮物的驚喜感，又能讓收禮人自由兌換。" }
+        ]
+      };
+    }
+
+    async function callGeminiAll(members, perBudget, scene, pref, targetLabel, targetBudget, relation, traits, apiKey) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const prompt = `你是活動企劃與個人送禮顧問。請依據以下條件產出繁體中文 JSON 建議：
+1. budget_breakdown：4 個整體預算分配類別，加總接近總預算 ${members.length * perBudget} 元。
+2. gift_ideas：6 個符合整體活動情境的採買或交換禮物點子，單價不得超過 ${perBudget} 元。
+3. personal_gifts：4 個專門針對特定對象「${targetLabel}」（關係：${relation}、特徵與禁忌：${traits}）的個人專屬禮物推薦，單價不得超過 ${targetBudget} 元。
+
+活動資訊：
+- 活動名稱：${el.eventName.value}
+- 活動情境：${scene}
+- 參與者名單：${members.map(m => `${m.name}(${m.tag})`).join("、")}
+- 整體偏好與雷點：${pref}`;
+
+      const itemSchema = {
+        type: "OBJECT",
+        properties: {
+          item_name: { type: "STRING" },
+          estimated_price: { type: "INTEGER" },
+          category: { type: "STRING" },
+          reason: { type: "STRING" }
+        },
+        required: ["item_name", "estimated_price", "category", "reason"]
+      };
+
+      const body = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              budget_breakdown: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    category: { type: "STRING" },
+                    amount: { type: "INTEGER" },
+                    note: { type: "STRING" }
+                  },
+                  required: ["category", "amount", "note"]
+                }
+              },
+              gift_ideas: { type: "ARRAY", items: itemSchema },
+              personal_gifts: { type: "ARRAY", items: itemSchema }
+            },
+            required: ["budget_breakdown", "gift_ideas", "personal_gifts"]
+          }
+        }
+      };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+
+      if (!res.ok) {
+        throw new Error(`API 請求失敗（HTTP ${res.status}）`);
+      }
+
+      const json = await res.json();
+      const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parsed = JSON.parse(rawText);
+      parsed.mode_label = "Gemini API 即時生成";
+      return parsed;
+    }
+
+    function runPersonalGiftOnly() {
+      saveToLocalStorage();
+      const [name, tag] = (el.targetPersonSelect.value || "指定對象|一般").split("|");
+      const targetLabel = `${name}（${tag}）`;
+      const budget = Math.max(50, Number(el.targetBudget.value) || 500);
+      const relation = el.targetRelation.value;
+      const traits = el.targetTraits.value;
+
+      const items = getPersonalFallback(targetLabel, budget, relation, traits);
+      renderPersonalGifts(items, targetLabel, relation);
+    }
+
+    function saveToLocalStorage() {
+      try {
+        const payload = {
+          eventName: el.eventName.value,
+          sceneType: el.sceneType.value,
+          groupCount: el.groupCount.value,
+          budgetPerPerson: el.budgetPerPerson.value,
+          memberList: el.memberList.value,
+          preferences: el.preferences.value,
+          targetBudget: el.targetBudget.value,
+          targetRelation: el.targetRelation.value,
+          targetTraits: el.targetTraits.value,
+          apiKey: el.apiKeyInput.value
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.eventName !== undefined) el.eventName.value = data.eventName;
+        if (data.sceneType !== undefined) el.sceneType.value = data.sceneType;
+        if (data.groupCount !== undefined) el.groupCount.value = data.groupCount;
+        if (data.budgetPerPerson !== undefined) el.budgetPerPerson.value = data.budgetPerPerson;
+        if (data.memberList !== undefined) el.memberList.value = data.memberList;
+        if (data.preferences !== undefined) el.preferences.value = data.preferences;
+        if (data.targetBudget !== undefined) el.targetBudget.value = data.targetBudget;
+        if (data.targetRelation !== undefined) el.targetRelation.value = data.targetRelation;
+        if (data.targetTraits !== undefined) el.targetTraits.value = data.targetTraits;
+        if (data.apiKey !== undefined) el.apiKeyInput.value = data.apiKey;
+      } catch (_) {}
+    }
+
+    function loadFromUrlHash() {
+      if (!location.hash.startsWith("#state=")) return;
+      try {
+        const b64 = decodeURIComponent(location.hash.slice(7));
+        const jsonStr = decodeURIComponent(escape(atob(b64)));
+        const data = JSON.parse(jsonStr);
+        if (data.eventName) el.eventName.value = data.eventName;
+        if (data.sceneType) el.sceneType.value = data.sceneType;
+        if (data.groupCount) el.groupCount.value = data.groupCount;
+        if (data.budgetPerPerson) el.budgetPerPerson.value = data.budgetPerPerson;
+        if (data.memberList) el.memberList.value = data.memberList;
+        if (data.preferences) el.preferences.value = data.preferences;
+        if (data.targetBudget) el.targetBudget.value = data.targetBudget;
+        if (data.targetRelation) el.targetRelation.value = data.targetRelation;
+        if (data.targetTraits) el.targetTraits.value = data.targetTraits;
+      } catch (_) {}
+    }
+
+    async function runAll(useAi) {
+      syncTargetPersonOptions();
+      updateBudgetPreview();
+      saveToLocalStorage();
+
+      const members = parseMembers();
+      const groupCount = Number(el.groupCount.value) || 1;
+      const perBudget = Math.max(50, Number(el.budgetPerPerson.value) || 500);
+      const scene = el.sceneType.value;
+      const pref = el.preferences.value;
+      const apiKey = el.apiKeyInput.value.trim();
+
+      const [tName, tTag] = (el.targetPersonSelect.value || "指定對象|一般").split("|");
+      const targetLabel = `${tName}（${tTag}）`;
+      const tBudget = Math.max(50, Number(el.targetBudget.value) || 500);
+      const relation = el.targetRelation.value;
+      const traits = el.targetTraits.value;
+
+      renderPairs(generateDerangement(members));
+      renderGroups(generateGroups(members, groupCount));
+
+      if (!useAi || !apiKey) {
+        renderAiOutput(getFallbackSuggestions(members, perBudget, scene, pref));
+        renderPersonalGifts(getPersonalFallback(targetLabel, tBudget, relation, traits), targetLabel, relation);
+        if (useAi && !apiKey) {
+          showStatus("尚未填寫 Gemini API Key，已改以內建情境模式更新 4 項預算與 6 項建議。", el.aiStatusMsg);
+        }
+        return;
+      }
+
+      showStatus("正在呼叫 Gemini API 生成建議...", el.aiStatusMsg);
+      el.budgetAiResult.innerHTML = `<div class="item-box">正在呼叫 Gemini API 生成整體預算與個人專屬禮物建議...</div>`;
+      try {
+        const aiData = await callGeminiAll(members, perBudget, scene, pref, targetLabel, tBudget, relation, traits, apiKey);
+        renderAiOutput(aiData);
+        renderPersonalGifts(aiData.personal_gifts || [], targetLabel, relation);
+        showStatus("已完成個人禮物、分組、配對與 Gemini AI 建議！", el.aiStatusMsg);
+      } catch (err) {
+        renderAiOutput(getFallbackSuggestions(members, perBudget, scene, pref));
+        renderPersonalGifts(getPersonalFallback(targetLabel, tBudget, relation, traits), targetLabel, relation);
+        showStatus(`AI 呼叫發生錯誤（${err.message}），已切換為內建情境推理資料。`, el.aiStatusMsg);
+      }
+    }
+
+    document.getElementById("runAllBtn").addEventListener("click", () => runAll(false));
+    document.getElementById("aiSuggestBtn").addEventListener("click", () => {
+      runAll(true);
+    });
+    document.getElementById("personalGiftBtn").addEventListener("click", () => {
+      if (el.apiKeyInput.value.trim()) {
+        runAll(true);
+      } else {
+        runPersonalGiftOnly();
+        showStatus("已依指定對象的特徵與預算更新個人禮物推薦！");
+      }
+    });
+
+    el.sceneType.addEventListener("change", () => runAll(false));
+    el.targetPersonSelect.addEventListener("change", () => {
+      const [, tag] = (el.targetPersonSelect.value || "").split("|");
+      if (tag) {
+        el.targetTraits.value = `偏好「${tag}」風格，希望實用、好攜帶且符合預算`;
+      }
+      runPersonalGiftOnly();
+    });
+
+    document.getElementById("demoBtn").addEventListener("click", () => {
+      el.eventName.value = "12月系友聚會與交換禮物";
+      el.sceneType.value = "聖誕交換禮物";
+      el.groupCount.value = "2";
+      el.budgetPerPerson.value = "500";
+      el.memberList.value = "宇涵/文具控\n韋澔/3C配件\n芯瑜/零食甜點\n亭頤/香氛保暖\n品叡/桌遊咖\n佳穎/隨身小物";
+      el.preferences.value = "男女皆宜、實用為主、避免易碎品";
+      el.targetBudget.value = "500";
+      el.targetRelation.value = "同系同學／普通朋友";
+      el.targetTraits.value = "喜歡實用3C配件、常待宿舍用電腦、不愛太占空間的擺飾";
+      runAll(false);
+      showStatus("已載入範例資料並更新個人與團體建議。");
+    });
+
+    document.getElementById("shareUrlBtn").addEventListener("click", async () => {
+      const payload = {
+        eventName: el.eventName.value,
+        sceneType: el.sceneType.value,
+        groupCount: el.groupCount.value,
+        budgetPerPerson: el.budgetPerPerson.value,
+        memberList: el.memberList.value,
+        preferences: el.preferences.value,
+        targetBudget: el.targetBudget.value,
+        targetRelation: el.targetRelation.value,
+        targetTraits: el.targetTraits.value
+      };
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      const shareUrl = `${location.origin}${location.pathname}#state=${encodeURIComponent(b64)}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showStatus("已複製含活動與個人送禮設定的分享網址！");
+      } catch (_) {
+        prompt("請手動複製下方分享網址：", shareUrl);
+      }
+    });
+
+    el.memberList.addEventListener("input", () => {
+      syncTargetPersonOptions();
+      updateBudgetPreview();
+    });
+    el.budgetPerPerson.addEventListener("input", updateBudgetPreview);
+
+    loadFromLocalStorage();
+    loadFromUrlHash();
+    syncTargetPersonOptions();
+    runAll(false);
+  </script>
+</body>
+</html>
