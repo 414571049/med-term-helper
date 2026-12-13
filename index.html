@@ -19,6 +19,8 @@
       --warn-text: #92400e;
       --ok-bg: #ecfdf5;
       --ok-text: #065f46;
+      --info-bg: #eff6ff;
+      --info-text: #1e40af;
     }
 
     * { box-sizing: border-box; }
@@ -65,6 +67,15 @@
       font-size: 0.86rem;
     }
 
+    .mode-banner {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--info-bg);
+      color: var(--info-text);
+      font-size: 0.86rem;
+    }
+
     .layout {
       display: grid;
       grid-template-columns: 1fr 1.35fr;
@@ -108,7 +119,7 @@
     }
 
     textarea {
-      min-height: 140px;
+      min-height: 145px;
       resize: vertical;
     }
 
@@ -246,6 +257,9 @@
     <header>
       <h1>英文授課專業詞彙與病例摘要快查小幫手</h1>
       <p>輸入或拍照上傳英文課堂筆記、關鍵字與去識別化摘要，產出三欄式整理卡片與自我測驗小題目</p>
+      <div class="mode-banner" id="modeBanner">
+        目前運作模式：<strong>免 Key 本機整理與隨機題庫模式</strong>（不需 API Key 也能直接使用；建議拍照時聚焦單一段落，辨識後可按「清理 OCR 雜訊」讓文字更乾淨）。
+      </div>
       <div class="disclaimer">
         查證提醒：本工具僅協助整理輸入的課堂筆記、英文詞彙與縮寫結構，不提供臨床診斷或醫療處置建議；拍照與貼文前請勿包含姓名、學號、病歷號等個資，涉及標準編碼、數值或縮寫多義時請核對課程講義或權威詞庫。
       </div>
@@ -278,9 +292,12 @@
 
           <label for="sourceNote">英文課堂筆記、詞彙或模擬摘要（勿輸入真實個資）</label>
           <textarea id="sourceNote">Encounter note: The outpatient visit recorded a chief complaint of persistent dry cough and post-discharge follow-up medication reconciliation. Audit logs verify user access to electronic health records under role-based access control, while de-identified data exports map diagnoses to ICD-10-CM codes for administrative reporting.</textarea>
+          <div class="btn-group" style="margin-top: 8px;">
+            <button type="button" class="btn-ghost" id="cleanOcrBtn">清理 OCR 雜訊</button>
+          </div>
 
-          <label for="apiKey">Gemini API Key（選填；留空使用本機 OCR／動態內建整理與隨機題庫）</label>
-          <input id="apiKey" type="password" placeholder="貼上 AIza...；留空亦可測試完整介面" />
+          <label for="apiKey">Gemini API Key（選填；留空即可完整使用免 Key 模式）</label>
+          <input id="apiKey" type="password" placeholder="可留空；若填寫 AIza... 可啟用 Gemini 雲端解析" />
 
           <div class="btn-group">
             <button type="button" class="btn-primary" id="generateBtn">生成三欄卡片與測驗</button>
@@ -325,10 +342,12 @@
     };
 
     const KNOWN_GLOSSARY = [
-      { key: "bargain", term: "bargain", zh: "殺價／便宜貨／議價", note: "指透過協商或比價達成交易，也可指划算的商品；實際語意需依上下文判斷。" },
-      { key: "slippers", term: "slippers", zh: "拖鞋", note: "文中提及的鞋類詞彙（辨識時需留意拼字是否為 OCR 誤字，如 Moroccan slippers）。" },
-      { key: "dirham", term: "dirham", zh: "迪拉姆（貨幣單位）", note: "部分國家或地區使用的貨幣名稱，數值與幣別請依原文與背景資料核對。" },
-      { key: "blink", term: "blink", zh: "眨眼／猶豫退縮", note: "字面為眨眼，在情境對話中常帶「眼神不讓／迅速推進」的語感，需對照上下句。" },
+      { key: "bargain", term: "bargain", zh: "殺價／議價／划算交易", note: "指透過協商或殺價達成買賣，也可指價格划算的物品；實際語意需依上下文判斷。" },
+      { key: "slippers", term: "slippers", zh: "拖鞋", note: "指室內或輕便拖鞋（如文中提到的 Moroccan slippers）；若 OCR 辨識有誤字請對照原圖。" },
+      { key: "dirham", term: "dirham", zh: "迪拉姆（貨幣單位）", note: "摩洛哥、阿拉伯聯合大公國等地的貨幣單位；金額與換算請依原文說明核對。" },
+      { key: "blink", term: "blink", zh: "眨眼／退縮猶豫", note: "字面為眨眼；在對話或談判語境中常表示是否退縮或迅速接話，需對照上下句。" },
+      { key: "shopkeeper", term: "shopkeeper", zh: "店主／老闆", note: "指商店或攤位的經營者，在交易情境中常與顧客進行報價與議價互動。" },
+      { key: "encounter", term: "encounter", zh: "就診紀錄／遭遇", note: "在健康與病歷情境中常指一次醫療接觸或就診紀錄；一般語境則為遇到、碰上。" },
       { key: "chief complaint", term: "Chief Complaint", zh: "主訴", note: "就醫紀錄中病人前來求診的主要原因或症狀描述（依紀錄內容整理）。" },
       { key: "medication reconciliation", term: "Medication Reconciliation", zh: "用藥整合／用藥核對", note: "在轉銜或出院等交接節點比對用藥清單，降低重複或遺漏風險的流程。" },
       { key: "de-identif", term: "De-identification", zh: "去識別化", note: "移除或處理可識別個人身分的資訊，以利後續分析或教學使用。" },
@@ -347,10 +366,12 @@
       "be", "been", "being", "will", "would", "could", "should", "can", "may",
       "might", "must", "not", "but", "all", "any", "some", "each", "more", "most",
       "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-      "his", "her", "him", "she", "you", "your", "out", "off", "back", "just", "like"
+      "his", "her", "him", "she", "you", "your", "out", "off", "back", "just", "like",
+      "says", "said", "grabs", "deal"
     ]);
 
     const el = {
+      modeBanner: document.getElementById("modeBanner"),
       focusMode: document.getElementById("focusMode"),
       photoInput: document.getElementById("photoInput"),
       photoPreviewWrap: document.getElementById("photoPreviewWrap"),
@@ -367,10 +388,45 @@
     let currentImageFile = null;
     let currentImageDataUrl = "";
 
+    function updateModeBanner() {
+      const hasKey = Boolean(el.apiKey.value.trim());
+      if (hasKey) {
+        el.modeBanner.innerHTML = "目前運作模式：<strong>Gemini 雲端結構化整理模式</strong>（已填入 API Key，將結合文字與圖片進行分析）。";
+      } else {
+        el.modeBanner.innerHTML = "目前運作模式：<strong>免 Key 本機整理與隨機題庫模式</strong>（不需 API Key 也能直接使用；建議拍照時聚焦單一段落，辨識後可按「清理 OCR 雜訊」讓文字更乾淨）。";
+      }
+    }
+
     function showStatus(msg) {
       el.statusBox.textContent = msg;
       el.statusBox.style.display = "block";
-      setTimeout(() => { el.statusBox.style.display = "none"; }, 3800);
+      setTimeout(() => { el.statusBox.style.display = "none"; }, 4000);
+    }
+
+    function cleanOcrText(rawText) {
+      if (!rawText) return "";
+      const lines = rawText
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          // 清理開頭常見的符號/邊界雜訊與單獨跳號
+          let s = line
+            .replace(/^[=<>|~+*•·●▪▸\-_.:;,]+\s*/g, "")
+            .replace(/^\d{1,2}\s+(?=[A-Z])/, "")
+            .replace(/\s+[|=]+\s+/g, " ")
+            .replace(/^\|\s+(?=[a-zA-Z])/, "I ")
+            .replace(/\s{2,}/g, " ")
+            .trim();
+          return s;
+        })
+        .filter(line => {
+          // 過濾純符號或極短無意義亂碼行
+          const alphaNumCount = (line.match(/[A-Za-z0-9]/g) || []).length;
+          return alphaNumCount >= 3;
+        });
+
+      return lines.join("\n").trim();
     }
 
     function readFileAsDataUrl(file) {
@@ -387,7 +443,8 @@
         throw new Error("本機 OCR 元件未載入");
       }
       const { data } = await window.Tesseract.recognize(imageSource, "eng");
-      return (data && data.text ? data.text : "").trim();
+      const raw = (data && data.text ? data.text : "").trim();
+      return cleanOcrText(raw);
     }
 
     async function handlePhotoChange(e) {
@@ -400,18 +457,18 @@
       el.photoPreviewWrap.style.display = "block";
 
       if (!el.apiKey.value.trim()) {
-        showStatus("正在以本機 OCR 辨識圖片文字...");
+        showStatus("正在以本機 OCR 辨識並清理圖片文字...");
         try {
           const recognized = await runLocalOcr(currentImageDataUrl);
           if (recognized) {
             el.sourceNote.value = recognized;
             renderAll(getFallbackData(recognized, el.focusMode.value));
-            showStatus("已完成圖片辨識並更新三欄卡片與測驗，請核對 OCR 文字。");
+            showStatus("已完成辨識與初步清理並更新卡片；若仍有漏字或誤字，可直接修改筆記框後再點生成。");
           } else {
-            showStatus("未辨識出明顯文字，請確認字跡清晰或手動貼上筆記內容。");
+            showStatus("未辨識出清楚文字，建議拍近一點或直接貼上課文段落。");
           }
         } catch (err) {
-          showStatus(`本機 OCR 暫無法使用（${err.message}），仍可直接按「生成三欄卡片與測驗」。`);
+          showStatus(`本機 OCR 暫無法使用（${err.message}），仍可直接貼上文字生成卡片。`);
         }
       } else {
         showStatus("已載入圖片，按「生成三欄卡片與測驗」即可由 Gemini 辨識並整理！");
@@ -452,8 +509,8 @@
           seen.add(lw);
           matched.push({
             term: w,
-            zh: "原文擷取詞彙",
-            note: `出現在目前輸入內容中的詞彙，請依前後文與講義／字典核對確切語意。`
+            zh: "課文／筆記詞彙（免 Key 擷取）",
+            note: `出現在目前輸入段落中的詞彙；免 Key 模式下僅提供詞彙定位，確切詞性與中文義請對照講義或字典確認。`
           });
           if (matched.length >= 3) break;
         }
@@ -480,7 +537,7 @@
       };
 
       for (const token of upperMatches) {
-        if (seen.has(token)) continue;
+        if (seen.has(token) || token === "OCR") continue;
         seen.add(token);
         if (knownAbbrMap[token]) {
           found.push({ abbr: token, ...knownAbbrMap[token] });
@@ -508,7 +565,7 @@
     }
 
     function getFallbackData(noteText, mode) {
-      const cleaned = (noteText || "").trim();
+      const cleaned = cleanOcrText(noteText || "");
       const firstSentence = (cleaned.split(/[.!?。\n]/)[0] || "").trim();
       const snippet = firstSentence.length > 75 ? `${firstSentence.slice(0, 75)}...` : (firstSentence || "目前輸入內容");
 
@@ -518,34 +575,34 @@
 
       const summary = [
         {
-          point: `目前輸入摘要（${mode}）`,
-          detail: `依據輸入內容擷取起點：「${snippet}」，未額外補寫原文未提及的事實或數值。`
+          point: `目前輸入摘要（${mode}｜免 Key）`,
+          detail: `依據目前文字擷取起點：「${snippet}」，未額外補寫原文未提及的事實或數值。`
         },
         {
           point: "詞彙與上下文對照",
-          detail: `本次先聚焦「${leadTerm}」等詞彙；OCR 辨識或長文節錄時，建議對照原句確認語境與拼字。`
+          detail: `本次先聚焦「${leadTerm}」等詞彙；若由整頁課本拍照辨識，建議只拍單一段落並先核對拼字再看解析。`
         },
         {
           point: "查證提醒",
-          detail: "涉及專有名詞定義、縮寫全名或數值指標時，請務必回頭核對課程講義或權威詞庫。"
+          detail: "涉及專有名詞定義、縮寫全名或數值指標時，請務必回頭核對課程講義、課本原文或權威詞庫。"
         }
       ];
 
       const quizPool = [
         [
           {
-            question: `1. 在目前這段輸入內容中，看到「${leadTerm}」時，最應該先做哪一步確認？`,
-            answer: "先對照前後句脈絡與 OCR／輸入文字是否拼字正確，再依課程講義或權威詞庫確認確切定義。"
+            question: `1. 在目前這段內容中，看到「${leadTerm}」時，最應該先做哪一步確認？`,
+            answer: "先對照課文或筆記的前後句與拼字是否完整，再依課程講義或字典確認確切意思，避免只看單字猜測。"
           },
           {
-            question: "2. 為什麼在整理輸入筆記或拍照辨識文字時，不能自行補寫未提及的細節？",
-            answer: "因為這屬於學習與資訊整理工具，自行猜測或補寫容易引入錯誤或混淆情境，保留原文邊界並標示查證才安全。"
+            question: "2. 免 Key 模式下拍整頁課本為什麼有時會和課文略有出入？",
+            answer: "因為整頁雙欄、行號或手寫註記容易干擾本機 OCR 辨識；拍局部段落並清理雜訊後，文字與整理會更清楚。"
           }
         ],
         [
           {
-            question: "1. 如果拍照辨識（OCR）後發現英文字母或數字有可疑處，正確的處理方式是什麼？",
-            answer: "先在輸入框中核對並修正辨識錯誤，再生成整理卡片與測驗，避免拿錯誤的字面去推論意思。"
+            question: "1. 為什麼在整理輸入筆記或辨識文字時，不能自行補寫未提及的細節？",
+            answer: "因為這屬於學習與資訊整理工具，自行猜測或補寫容易引入錯誤或混淆情境，保留原文邊界並標示查證才安全。"
           },
           {
             question: `2. 在「${mode}」焦點下，遇到不確定或有多種解釋的詞彙／縮寫時該怎麼辦？`,
@@ -708,11 +765,7 @@ ${noteText || "（請以圖片內容為主）"}`;
 
       if (!apiKey) {
         renderAll(getFallbackData(noteText, mode));
-        showStatus(
-          currentImageFile
-            ? "未填寫 API Key，已依目前輸入內容與焦點更新卡片並隨機抽取測驗題組。"
-            : "未填寫 API Key，已依目前輸入內容與焦點更新卡片並隨機抽取測驗題組。"
-        );
+        showStatus("免 Key 模式已依目前內容與焦點更新卡片並隨機抽取測驗題組。");
         return;
       }
 
@@ -723,12 +776,20 @@ ${noteText || "（請以圖片內容為主）"}`;
         showStatus("已完成 Gemini 結構化整理！");
       } catch (err) {
         renderAll(getFallbackData(noteText, mode));
-        showStatus(`API 呼叫失敗（${err.message}），已依輸入內容切換為內建整理與隨機題庫。`);
+        showStatus(`API 呼叫失敗（${err.message}），已切換為免 Key 整理與隨機題庫。`);
       }
     }
 
+    el.apiKey.addEventListener("input", updateModeBanner);
     document.getElementById("pickPhotoBtn").addEventListener("click", () => {
       el.photoInput.click();
+    });
+
+    document.getElementById("cleanOcrBtn").addEventListener("click", () => {
+      const cleaned = cleanOcrText(el.sourceNote.value);
+      el.sourceNote.value = cleaned;
+      renderAll(getFallbackData(cleaned, el.focusMode.value));
+      showStatus("已清理常見 OCR 雜訊並更新下方卡片。");
     });
 
     el.photoInput.addEventListener("change", handlePhotoChange);
@@ -738,15 +799,15 @@ ${noteText || "（請以圖片內容為主）"}`;
         showStatus("請先選擇或拍攝一張圖片。");
         return;
       }
-      showStatus("正在辨識圖片文字...");
+      showStatus("正在辨識並清理圖片文字...");
       try {
         const recognized = await runLocalOcr(currentImageDataUrl);
         if (recognized) {
           el.sourceNote.value = recognized;
           renderAll(getFallbackData(recognized, el.focusMode.value));
-          showStatus("已將辨識文字填入並更新三欄卡片，請核對後再生成。");
+          showStatus("已將清理後的辨識文字填入並更新三欄卡片，請核對後再生成。");
         } else {
-          showStatus("未能辨識出清楚文字，請改用手動輸入或更換較清晰的照片。");
+          showStatus("未能辨識出清楚文字，建議拍近一點或直接貼上課文段落。");
         }
       } catch (err) {
         showStatus(`辨識失敗（${err.message}），仍可貼上文字後生成卡片。`);
@@ -762,6 +823,7 @@ ${noteText || "（請以圖片內容為主）"}`;
       handleGenerate();
     });
 
+    updateModeBanner();
     renderAll(getFallbackData(el.sourceNote.value, el.focusMode.value));
   </script>
 </body>
